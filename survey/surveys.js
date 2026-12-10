@@ -68,7 +68,7 @@ window.SURVEYS = [
       { k: 'discomfort', has: '檢查中有記憶或感覺', label: '檢查中有記憶或感覺' }
     ],
     follow: {
-      sample: 0,
+      sample: 0.1,
       fields: [
         { k: 'mrn', type: 'text', label: '病歷號', col: '病歷號', req: true, sensitive: true, numeric: true },
         { k: 'followNote', type: 'text', label: '備註（病人當下狀況、已做的處置）', col: '追蹤備註' }
