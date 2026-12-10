@@ -9,13 +9,16 @@
  * 欄位屬性：k 鍵名、label 畫面文字、col Sheet 欄名、req 必填、num 數字欄、recheck 完成前再確認一次、
  *           now 預設帶入現在時間、na 「不適用」按鈕文字、exclusive 與其他選項互斥的選項、reqUnless 另一欄有填就不必填
  */
+// 院區清單：每台平板在「設定」選一次，之後每份問卷自動帶入「院區」欄
+window.SITES = ['總院', '安康'];
+
 window.SURVEYS = [
   {
     id: 'gi', prefix: 'GI', sheet: '腸胃鏡', name: '麻醉腸胃鏡滿意度問卷', short: '腸胃鏡',
     intro: '為協助本院內視鏡中心提供更好的內視鏡麻醉品質，請您協助完成以下問卷。本問卷不記名，約需 2 分鐘。',
     staff: [
       { title: '檢查資料', fields: [
-        { k: 'exam', type: 'seg', label: '接受檢查種類', col: '檢查種類', options: ['麻醉胃鏡', '麻醉大腸鏡', '麻醉腸胃鏡'], req: true },
+        { k: 'exam', type: 'seg', label: '接受檢查種類', col: '檢查種類', options: ['麻醉胃鏡', '麻醉大腸鏡', '麻醉腸胃鏡', '麻醉內視鏡超音波(EUS)'], req: true },
         { k: 'arrive', type: 'time', label: '抵達恢復室時間', col: '抵達恢復室', now: true, recheck: true }
       ] },
       { title: '病人資料（必填）', fields: [
