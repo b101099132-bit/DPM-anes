@@ -1,6 +1,6 @@
 {
-  "name": "麻醉腸胃鏡滿意度問卷",
-  "short_name": "腸胃鏡問卷",
+  "name": "麻醉部病人問卷",
+  "short_name": "麻醉問卷",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

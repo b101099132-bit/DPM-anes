@@ -1,6 +1,6 @@
 // Offline support: network first (so updates arrive whenever online), cached copy when offline.
-var CACHE = 'gi-survey-v1';
-var FILES = ['./', 'index.html', 'config.js', 'manifest.json', 'icon-180.png', 'icon-512.png'];
+var CACHE = 'gi-survey-v2';
+var FILES = ['./', 'index.html', 'config.js', 'surveys.js', 'manifest.json', 'icon-180.png', 'icon-512.png'];
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
 });
