@@ -1,0 +1,15 @@
+{
+  "name": "麻醉腸胃鏡滿意度問卷",
+  "short_name": "腸胃鏡問卷",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#f3f6f5",
+  "theme_color": "#0f6e6a",
+  "lang": "zh-Hant",
+  "icons": [
+    { "src": "icon-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

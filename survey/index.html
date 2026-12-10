@@ -1,0 +1,472 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Cache-Control" content="no-cache">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="腸胃鏡問卷">
+<title>麻醉腸胃鏡滿意度問卷</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="theme-color" content="#0f6e6a">
+<style>
+:root{
+  --ink:#16302f; --sub:#5b706e; --line:#d5dedc; --bg:#f3f6f5; --card:#fff;
+  --main:#0f6e6a; --main-d:#0a5552; --soft:#e2f0ee; --warn:#b4541a; --warn-bg:#fdf0e6; --ok:#2a7a3d;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,"PingFang TC","Noto Sans TC","Microsoft JhengHei",sans-serif;font-size:18px;line-height:1.5}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(env(safe-area-inset-bottom) + 24px) env(safe-area-inset-left)}
+.wrap{max-width:820px;margin:0 auto;padding:16px}
+header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+header.top h1{font-size:22px;margin:0;letter-spacing:.02em}
+header.top .hosp{font-size:14px;color:var(--sub)}
+.tag{display:inline-block;font-size:13px;padding:2px 10px;border-radius:99px;background:var(--soft);color:var(--main-d);font-weight:600}
+.tag.staff{background:#16302f;color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px}
+.card h2{font-size:19px;margin:0 0 12px}
+.hint{font-size:15px;color:var(--sub);margin:4px 0 0}
+label.f{display:block;font-size:15px;color:var(--sub);margin-bottom:4px}
+input[type=text],input[type=number],input[type=time],textarea{
+  width:100%;font-size:20px;padding:12px;border:1.5px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-family:inherit}
+input:focus,textarea:focus{outline:none;border-color:var(--main)}
+textarea{min-height:90px;resize:vertical}
+.row{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));margin-bottom:12px}
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg button,.chk button{flex:1 1 auto;min-height:52px;padding:8px 14px;font-size:18px;font-family:inherit;border:1.5px solid var(--line);
+  border-radius:10px;background:#fff;color:var(--ink);cursor:pointer}
+.seg button.on,.chk button.on{background:var(--main);border-color:var(--main);color:#fff;font-weight:600}
+.chk{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:8px}
+.chk button{text-align:left}
+.chk button::before{content:"☐ "} .chk button.on::before{content:"☑ "}
+.withbtn{display:flex;gap:8px} .withbtn input{flex:1}
+.btn{min-height:54px;padding:10px 22px;font-size:19px;font-family:inherit;font-weight:600;border-radius:12px;border:1.5px solid var(--main);
+  background:var(--main);color:#fff;cursor:pointer}
+.btn:active{background:var(--main-d)}
+.btn.ghost{background:#fff;color:var(--main-d)}
+.btn.small{min-height:44px;font-size:16px;padding:6px 14px}
+.btn.block{width:100%}
+.actions{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:6px}
+.q{padding:14px 0;border-top:1px solid var(--line)} .q:first-of-type{border-top:0;padding-top:0}
+.q .t{font-size:20px;font-weight:600;margin-bottom:10px}
+.q.miss .t{color:var(--warn)} .q.miss .t::after{content:"　← 請選擇";font-size:15px;font-weight:400}
+.lik{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.lik button{min-height:66px;border:1.5px solid var(--line);border-radius:12px;background:#fff;font-family:inherit;color:var(--ink);cursor:pointer;padding:4px}
+.lik button b{display:block;font-size:24px;line-height:1.1}
+.lik button span{display:block;font-size:12px;color:var(--sub)}
+.lik button.on{background:var(--main);border-color:var(--main);color:#fff} .lik button.on span{color:#d8efec}
+.na{margin-top:8px}
+.list .item{display:flex;align-items:center;gap:12px;padding:14px;border:1.5px solid var(--line);border-radius:12px;margin-bottom:10px;background:#fff;cursor:pointer}
+.list .item .bed{font-size:22px;font-weight:700;min-width:64px;text-align:center;background:var(--soft);border-radius:10px;padding:8px 6px;color:var(--main-d)}
+.list .item .mid{flex:1;min-width:0} .list .item .mid .id{font-size:13px;color:var(--sub)}
+.st{font-size:14px;font-weight:600;padding:4px 10px;border-radius:99px;white-space:nowrap}
+.st.patient{background:var(--warn-bg);color:var(--warn)} .st.leave{background:#e6f3e9;color:var(--ok)} .st.nurse{background:#eceff0;color:var(--sub)}
+.empty{text-align:center;color:var(--sub);padding:24px 0}
+.stats{display:flex;gap:10px;flex-wrap:wrap;font-size:15px;color:var(--sub);align-items:center}
+.stats b{color:var(--ink);font-size:18px}
+.err{background:var(--warn-bg);color:var(--warn);border-radius:10px;padding:10px 14px;margin-bottom:12px;font-weight:600}
+.thanks{text-align:center;padding:60px 16px}
+.thanks h2{font-size:30px;margin:0 0 10px} .thanks p{font-size:20px;color:var(--sub)}
+.hold{margin-top:60px;position:relative;overflow:hidden;background:#fff;color:var(--sub);border:1.5px dashed var(--line);font-weight:400;font-size:16px}
+.hold i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--soft);z-index:0}
+.hold.go i{width:100%;transition:width 1.2s linear}
+.hold em{position:relative;z-index:1;font-style:normal}
+.hold,.btn,.seg button,.lik button,.chk button{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.sync{font-size:15px;margin-top:10px;padding:10px 14px;border-radius:10px;background:var(--soft);color:var(--main-d);display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sync.wait{background:var(--warn-bg);color:var(--warn)}
+.sync span{flex:1;min-width:200px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app"></div>
+<script src="config.js"></script>
+<script>
+/* ===== 麻醉腸胃鏡滿意度問卷：離線可用；完成的問卷自動上傳到 Google Sheet（ANES-survey 後端） ===== */
+var VERSION = '1.0';
+var KEY = 'gisurvey.records', KEY_DEV = 'gisurvey.device', KEY_SEQ = 'gisurvey.seq', KEY_TOK = 'gisurvey.token';
+var API = String(window.SURVEY_API || '').trim();
+var KEEP_DAYS = 60; // 已上傳的問卷在平板上保留天數
+
+var EXAMS = ['麻醉胃鏡', '麻醉大腸鏡', '麻醉腸胃鏡'];
+var SED = ['Byfavo', 'Dormicum'];
+var OPI = ['Remifentanil', 'Fentanyl'];
+var QUESTIONS = [
+  ['q1', '檢查前等待時間'],
+  ['q2', '檢查後等待時間'],
+  ['q3', '麻醉解釋清楚程度'],
+  ['q4', '整體流程滿意程度'],
+  ['q5', '醒來後舒適程度'],
+  ['q6', '隱私保護程度'],
+  ['q7', '與之前腸胃鏡經驗相比，滿意程度']
+];
+var LIK = ['很不滿意', '不滿意', '普通', '滿意', '很滿意'];
+var DISCOMFORT = ['沒有不適', '頭暈', '噁心／嘔吐', '喉嚨痛', '腹脹／腹痛', '打針部位疼痛', '檢查中有記憶或感覺'];
+
+function $(s, el) { return (el || document).querySelector(s); }
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function today() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+function nowHM() { var d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+
+function load() { try { return JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) { return []; } }
+function save(list) { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) { alertMsg = '儲存失敗：' + e.message; } }
+function getDevice() { try { return localStorage.getItem(KEY_DEV) || ''; } catch (e) { return ''; } }
+function getToken() { try { return localStorage.getItem(KEY_TOK) || ''; } catch (e) { return ''; } }
+function nextId() {
+  var day = today().replace(/-/g, ''), seq = {};
+  try { seq = JSON.parse(localStorage.getItem(KEY_SEQ) || '{}'); } catch (e) {}
+  var n = (seq.day === day ? seq.n : 0) + 1;
+  try { localStorage.setItem(KEY_SEQ, JSON.stringify({ day: day, n: n })); } catch (e) {}
+  return 'GI' + day + '-' + (getDevice() || 'X') + '-' + (n < 10 ? '00' : n < 100 ? '0' : '') + n;
+}
+
+var records = load();
+var view = 'home', cur = null, alertMsg = '', missing = {}, showSetup = false, setupMsg = '';
+
+function go(v, rec) { view = v; cur = rec || null; alertMsg = ''; missing = {}; render(); window.scrollTo(0, 0); }
+function persist() {
+  if (cur) {
+    var i = records.findIndex(function (r) { return r.id === cur.id; });
+    if (i < 0) records.push(cur); else records[i] = cur;
+  }
+  save(records);
+}
+
+/* ---------- 畫面 ---------- */
+function head(title, staff) {
+  return '<header class="top"><div><div class="hosp">天主教耕莘醫療財團法人耕莘醫院　麻醉部</div><h1>' + esc(title) + '</h1></div>' +
+    (staff ? '<span class="tag staff">護理人員</span>' : '') + '</header>';
+}
+function seg(name, opts, val) {
+  return '<div class="seg" data-seg="' + name + '">' + opts.map(function (o) {
+    return '<button type="button" data-v="' + esc(o) + '" class="' + (val === o ? 'on' : '') + '">' + esc(o) + '</button>';
+  }).join('') + '</div>';
+}
+
+function viewHome() {
+  var open = records.filter(function (r) { return r.status !== 'done'; });
+  var done = records.filter(function (r) { return r.status === 'done'; });
+  var doneToday = done.filter(function (r) { return r.date === today(); }).length;
+  var stLabel = { nurse: '資料未完成', patient: '待病人填寫', leave: '待記錄離開時間' };
+  var h = head('麻醉腸胃鏡滿意度問卷', true);
+  if (!getDevice() || !getToken() || showSetup) {
+    h += '<div class="card"><h2>平板設定</h2>' +
+      '<p class="hint">平板代號會放進系統編號，用來區分不同平板（例如 A、B）。上傳金鑰請向管理者索取，只需輸入一次。</p>' +
+      '<div class="row" style="margin-top:10px"><div><label class="f">平板代號</label><input type="text" id="dev" maxlength="2" placeholder="A" autocapitalize="characters" value="' + esc(getDevice()) + '"></div>' +
+      '<div><label class="f">上傳金鑰</label><input type="text" id="tok" autocapitalize="none" autocorrect="off" spellcheck="false" value="' + esc(getToken()) + '"></div></div>' +
+      (setupMsg ? '<div class="err">' + esc(setupMsg) + '</div>' : '') +
+      '<button class="btn" id="devSave">儲存並測試連線</button></div>';
+  }
+  h += '<div class="card"><button class="btn block" id="add">＋ 新增病人</button></div>';
+  h += '<div class="card"><h2>進行中（' + open.length + '）</h2><div class="list">';
+  if (!open.length) h += '<div class="empty">目前沒有進行中的問卷</div>';
+  open.forEach(function (r) {
+    h += '<div class="item" data-id="' + r.id + '"><div class="bed">' + esc(r.bed || '—') + '</div>' +
+      '<div class="mid"><div>' + esc(r.exam || '未選檢查') + '　抵達 ' + esc(r.arrive || '--:--') + '</div><div class="id">' + r.id + '</div></div>' +
+      '<span class="st ' + r.status + '">' + stLabel[r.status] + '</span></div>';
+  });
+  h += '</div></div>';
+  h += '<div class="card"><div class="stats"><span>今日完成 <b>' + doneToday + '</b> 份</span><span>平板內保存 <b>' + done.length + '</b> 份</span>' +
+    '<span style="flex:1"></span><button class="btn ghost small" id="csv">匯出 CSV</button><button class="btn ghost small" id="setup">設定</button></div>' +
+    '<div id="syncBox"></div>' +
+    '<p class="hint">平板代號：' + esc(getDevice() || '未設定') + '　版本 ' + VERSION + '　已上傳的問卷在平板上保留 ' + KEEP_DAYS + ' 天</p></div>';
+  return h;
+}
+
+function viewNurse() {
+  var r = cur;
+  var h = head('護理人員填寫', true);
+  if (alertMsg) h += '<div class="err">' + esc(alertMsg) + '</div>';
+  h += '<div class="card"><h2>檢查資料</h2>' +
+    '<label class="f">接受檢查種類</label>' + seg('exam', EXAMS, r.exam) +
+    '<div class="row" style="margin-top:14px"><div><label class="f">檢查日期（紙本補登時請改成當天日期）</label><input type="date" id="date" value="' + esc(r.date) + '"></div></div>' +
+    '<div class="row"><div><label class="f">床號／位置（只顯示在這台平板，不上傳）</label>' +
+    '<input type="text" id="bed" value="' + esc(r.bed) + '" maxlength="6" placeholder="例：3"></div>' +
+    '<div><label class="f">抵達恢復室時間</label><div class="withbtn"><input type="time" id="arrive" value="' + esc(r.arrive) + '">' +
+    '<button type="button" class="btn ghost small" data-now="arrive">現在</button></div></div></div></div>';
+  h += '<div class="card"><h2>病人資料（必填）</h2><label class="f">性別</label>' + seg('sex', ['男', '女'], r.sex) + '<div class="row" style="margin:12px 0 0">' +
+    '<div><label class="f">年齡（歲）</label><input type="number" inputmode="numeric" id="age" value="' + esc(r.age) + '"></div>' +
+    '<div><label class="f">身高（公分）</label><input type="number" inputmode="decimal" id="height" value="' + esc(r.height) + '"></div>' +
+    '<div><label class="f">體重（公斤）</label><input type="number" inputmode="decimal" id="weight" value="' + esc(r.weight) + '"></div></div></div>';
+  h += '<div class="card"><h2>藥物劑量</h2>' +
+    '<div class="row"><div><label class="f">Propofol（mg）</label><input type="number" inputmode="decimal" id="propofol" value="' + esc(r.propofol) + '"></div></div>' +
+    '<label class="f">鎮靜藥物</label>' + seg('sedDrug', SED.concat(['未使用']), r.sedDrug) +
+    '<div class="row" style="margin-top:8px"><div><label class="f">劑量（mg）</label><input type="number" inputmode="decimal" id="sedDose" value="' + esc(r.sedDose) + '"></div></div>' +
+    '<label class="f">止痛藥物</label>' + seg('opDrug', OPI.concat(['未使用']), r.opDrug) +
+    '<div class="row" style="margin-top:8px"><div><label class="f">劑量（mcg）</label><input type="number" inputmode="decimal" id="opDose" value="' + esc(r.opDose) + '"></div></div>' +
+    '<p class="hint">劑量可以先空著，病人離開前回來補填。</p></div>';
+  h += '<div class="actions"><button class="btn ghost" id="back">返回清單</button>' +
+    '<span style="display:flex;gap:10px"><button class="btn ghost" id="saveOnly">先儲存</button><button class="btn" id="toPatient">交給病人填寫 →</button></span></div>';
+  return h;
+}
+
+function viewPatient() {
+  var r = cur;
+  var h = head('麻醉腸胃鏡滿意度問卷', false);
+  h += '<div class="card"><p style="margin:0">為協助本院內視鏡中心提供更好的內視鏡麻醉品質，請您協助完成以下問卷。本問卷不記名，約需 2 分鐘。</p></div>';
+  if (alertMsg) h += '<div class="err">' + esc(alertMsg) + '</div>';
+  h += '<div class="card"><h2>基本資料</h2>' +
+    '<div class="q' + (missing.filler ? ' miss' : '') + '"><div class="t">填寫人</div>' + seg('filler', ['本人', '家屬'], r.filler) + '</div>' +
+    '</div>';
+  h += '<div class="card"><h2>滿意度（1 分到 5 分，5 分最滿意）</h2>';
+  QUESTIONS.forEach(function (q, i) {
+    h += '<div class="q' + (missing[q[0]] ? ' miss' : '') + '"><div class="t">' + (i + 1) + '. ' + q[1] + '</div><div class="lik" data-lik="' + q[0] + '">';
+    for (var n = 1; n <= 5; n++) h += '<button type="button" data-v="' + n + '" class="' + (r[q[0]] === n ? 'on' : '') + '"><b>' + n + '</b><span>' + LIK[n - 1] + '</span></button>';
+    h += '</div>';
+    if (q[0] === 'q7') h += '<div class="seg na" data-na="q7"><button type="button" class="' + (r.q7 === 'NA' ? 'on' : '') + '">這是第一次做腸胃鏡</button></div>';
+    h += '</div>';
+  });
+  h += '</div>';
+  h += '<div class="card"><h2 class="' + (missing.discomfort ? 'm' : '') + '">檢查結束後是否有任何不適？（可複選）</h2>' +
+    (missing.discomfort ? '<div class="err">請至少選一項</div>' : '') +
+    '<div class="chk" id="dis">' + DISCOMFORT.map(function (d) {
+      return '<button type="button" data-v="' + esc(d) + '" class="' + (r.discomfort.indexOf(d) >= 0 ? 'on' : '') + '">' + esc(d) + '</button>';
+    }).join('') + '</div>' +
+    '<label class="f" style="margin-top:12px">其他不適（請說明）</label><input type="text" id="discomfortOther" value="' + esc(r.discomfortOther) + '"></div>';
+  h += '<div class="card"><h2>其他意見</h2><textarea id="comment" placeholder="任何建議都歡迎告訴我們">' + esc(r.comment) + '</textarea></div>';
+  h += '<button class="btn block" id="submit">送出問卷</button>';
+  return h;
+}
+
+function viewThanks() {
+  return '<div class="thanks"><h2>感謝您的填寫</h2><p>請將平板交還給護理人員。<br>祝您早日康復。</p>' +
+    '<button class="btn hold" id="hold"><i></i><em>護理人員：長按此處繼續</em></button></div>';
+}
+
+function viewLeave() {
+  var r = cur;
+  var h = head('完成紀錄', true);
+  if (alertMsg) h += '<div class="err">' + esc(alertMsg) + '</div>';
+  h += '<div class="card"><h2>' + esc(r.bed ? '床號 ' + r.bed + '　' : '') + esc(r.exam) + '</h2><p class="hint">' + r.id + '　病人問卷已填寫完成</p>' +
+    '<div class="row" style="margin-top:12px"><div><label class="f">抵達恢復室時間</label><input type="time" id="arrive" value="' + esc(r.arrive) + '"></div>' +
+    '<div><label class="f">可離開恢復室時間</label><div class="withbtn"><input type="time" id="leave" value="' + esc(r.leave) + '">' +
+    '<button type="button" class="btn ghost small" data-now="leave">現在</button></div></div></div></div>';
+  h += '<div class="card"><h2>藥物劑量確認</h2><div class="row">' +
+    '<div><label class="f">Propofol（mg）</label><input type="number" inputmode="decimal" id="propofol" value="' + esc(r.propofol) + '"></div>' +
+    '<div><label class="f">' + esc(r.sedDrug || '鎮靜藥物') + '（mg）</label><input type="number" inputmode="decimal" id="sedDose" value="' + esc(r.sedDose) + '"></div>' +
+    '<div><label class="f">' + esc(r.opDrug || '止痛藥物') + '（mcg）</label><input type="number" inputmode="decimal" id="opDose" value="' + esc(r.opDose) + '"></div></div></div>';
+  h += '<div class="actions"><button class="btn ghost" id="back">稍後再記錄</button><button class="btn" id="finish">完成並存檔</button></div>';
+  return h;
+}
+
+function render() {
+  var app = $('#app');
+  app.innerHTML = { home: viewHome, nurse: viewNurse, patient: viewPatient, thanks: viewThanks, leave: viewLeave }[view]();
+  bind();
+}
+
+/* ---------- 事件 ---------- */
+function readInputs(ids) {
+  ids.forEach(function (id) { var el = document.getElementById(id); if (el && cur) cur[id] = el.value.trim(); });
+}
+var NURSE_IDS = ['date', 'bed', 'arrive', 'age', 'height', 'weight', 'propofol', 'sedDose', 'opDose'];
+var PATIENT_IDS = ['discomfortOther', 'comment'];
+
+function bind() {
+  var app = $('#app');
+  // 單選按鈕組
+  app.querySelectorAll('[data-seg]').forEach(function (g) {
+    g.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      cur[g.dataset.seg] = b.dataset.v;
+      g.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      persist();
+    });
+  });
+  // 1–5 分
+  app.querySelectorAll('[data-lik]').forEach(function (g) {
+    g.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      cur[g.dataset.lik] = +b.dataset.v;
+      g.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      var na = g.parentNode.querySelector('[data-na] button'); if (na) na.classList.remove('on');
+      g.parentNode.classList.remove('miss');
+      persist();
+    });
+  });
+  app.querySelectorAll('[data-na]').forEach(function (g) {
+    g.addEventListener('click', function () {
+      cur.q7 = 'NA';
+      g.querySelector('button').classList.add('on');
+      g.parentNode.querySelectorAll('.lik button').forEach(function (x) { x.classList.remove('on'); });
+      g.parentNode.classList.remove('miss');
+      persist();
+    });
+  });
+  // 不適（複選；「沒有不適」與其他互斥）
+  var dis = $('#dis');
+  if (dis) dis.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var v = b.dataset.v, list = cur.discomfort, i = list.indexOf(v);
+    if (i >= 0) list.splice(i, 1);
+    else if (v === DISCOMFORT[0]) list = [v];
+    else { list = list.filter(function (x) { return x !== DISCOMFORT[0]; }); list.push(v); }
+    cur.discomfort = list;
+    dis.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', list.indexOf(x.dataset.v) >= 0); });
+    persist();
+  });
+  // 「現在」按鈕
+  app.querySelectorAll('[data-now]').forEach(function (b) {
+    b.addEventListener('click', function () { document.getElementById(b.dataset.now).value = nowHM(); });
+  });
+  // 輸入即存，避免中途關閉遺失
+  app.querySelectorAll('input,textarea').forEach(function (el) {
+    if (el.id === 'dev') return;
+    el.addEventListener('change', function () { if (cur) { cur[el.id] = el.value.trim(); persist(); } });
+  });
+
+  on('devSave', function () {
+    var v = $('#dev').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), t = $('#tok').value.trim();
+    if (!v || !t) { setupMsg = '請輸入平板代號與上傳金鑰'; render(); return; }
+    try { localStorage.setItem(KEY_DEV, v); localStorage.setItem(KEY_TOK, t); } catch (e) {}
+    if (!API) { setupMsg = '尚未設定後端網址（config.js），目前只能存在平板內'; showSetup = true; render(); return; }
+    setupMsg = '連線測試中…'; showSetup = true; render();
+    jsonp({ action: 'auth', token: t }, function (d) {
+      if (d && d.ok) { setupMsg = ''; showSetup = false; render(); sync(); }
+      else { setupMsg = d ? '上傳金鑰不正確，請重新輸入' : '目前連不上網路，已先儲存設定；連上網路後會自動上傳'; showSetup = !!d; render(); }
+    });
+  });
+  on('setup', function () { showSetup = !showSetup; setupMsg = ''; render(); });
+  on('add', function () {
+    go('nurse', {
+      id: nextId(), date: today(), device: getDevice(), status: 'nurse', bed: '', exam: '', arrive: nowHM(), leave: '',
+      propofol: '', sedDrug: '', sedDose: '', opDrug: '', opDose: '',
+      filler: '', sex: '', age: '', height: '', weight: '',
+      q1: '', q2: '', q3: '', q4: '', q5: '', q6: '', q7: '',
+      discomfort: [], discomfortOther: '', comment: '', submittedAt: '', uploaded: false, v: VERSION
+    });
+    persist();
+  });
+  app.querySelectorAll('.list .item').forEach(function (it) {
+    it.addEventListener('click', function () {
+      var r = records.find(function (x) { return x.id === it.dataset.id; });
+      go(r.status === 'leave' ? 'leave' : 'nurse', r);
+    });
+  });
+  on('csv', exportCsv);
+  on('back', function () { readInputs(NURSE_IDS.concat(['leave'])); persist(); go('home'); });
+  on('saveOnly', function () { readInputs(NURSE_IDS); persist(); go('home'); });
+  on('toPatient', function () {
+    readInputs(NURSE_IDS);
+    if (!cur.exam) { alertMsg = '請先選擇檢查種類'; persist(); render(); return; }
+    if (!cur.date) cur.date = today();
+    if (!cur.sex || !cur.age || !cur.height || !cur.weight) { alertMsg = '請填寫性別、年齡、身高、體重'; persist(); render(); return; }
+    cur.status = 'patient'; persist(); go('patient', cur);
+  });
+  on('submit', function () {
+    readInputs(PATIENT_IDS);
+    missing = {};
+    if (!cur.filler) missing.filler = 1;
+    QUESTIONS.forEach(function (q) { if (!cur[q[0]]) missing[q[0]] = 1; });
+    if (!cur.discomfort.length && !cur.discomfortOther) missing.discomfort = 1;
+    persist();
+    if (Object.keys(missing).length) {
+      alertMsg = '還有 ' + Object.keys(missing).length + ' 題沒有填，已用橘色標示';
+      render();
+      var first = $('.miss') || $('.err'); if (first) first.scrollIntoView({ block: 'center' });
+      return;
+    }
+    cur.status = 'leave'; cur.submittedAt = new Date().toISOString(); persist(); go('thanks', cur);
+  });
+  var hold = $('#hold');
+  if (hold) {
+    var t = null;
+    var start = function (e) { e.preventDefault(); hold.classList.add('go'); t = setTimeout(function () { go('leave', cur); }, 1200); };
+    var stop = function () { hold.classList.remove('go'); clearTimeout(t); };
+    hold.addEventListener('touchstart', start, { passive: false }); hold.addEventListener('mousedown', start);
+    ['touchend', 'touchcancel', 'mouseup', 'mouseleave'].forEach(function (ev) { hold.addEventListener(ev, stop); });
+    hold.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+  on('finish', function () {
+    readInputs(['arrive', 'leave', 'propofol', 'sedDose', 'opDose']);
+    if (!cur.leave) { alertMsg = '請記錄可離開恢復室時間'; persist(); render(); return; }
+    cur.status = 'done'; persist(); go('home'); sync();
+  });
+  if (view === 'home') updateSyncUI();
+}
+function alertBox(msg) { syncMsg = msg; var b = document.getElementById('syncBox'); if (b) b.innerHTML = '<div class="sync wait"><span>' + esc(msg) + '</span></div>'; }
+function on(id, fn) { var el = document.getElementById(id); if (el) el.addEventListener('click', fn); }
+
+/* ---------- 匯出 ---------- */
+function exportCsv() {
+  var cols = ['id', 'date', 'device', 'exam', 'arrive', 'leave', 'propofol', 'sedDrug', 'sedDose', 'opDrug', 'opDose',
+    'filler', 'sex', 'age', 'height', 'weight', 'q1', 'q2', 'q3', 'q4', 'q5', 'q6', 'q7', 'discomfort', 'discomfortOther', 'comment', 'submittedAt'];
+  var names = ['系統編號', '日期', '平板', '檢查種類', '抵達恢復室', '可離開恢復室', 'Propofol(mg)', '鎮靜藥物', '鎮靜劑量(mg)', '止痛藥物', '止痛劑量(mcg)',
+    '填寫人', '性別', '年齡', '身高', '體重', '檢查前等待', '檢查後等待', '麻醉解釋', '整體流程', '醒來舒適', '隱私保護', '與之前相比', '不適', '其他不適', '其他意見', '送出時間'];
+  var rows = records.filter(function (r) { return r.status === 'done'; });
+  if (!rows.length) { alertBox('目前沒有已完成的問卷'); return; }
+  var cell = function (v) { v = Array.isArray(v) ? v.join('；') : (v == null ? '' : String(v)); return '"' + v.replace(/"/g, '""') + '"'; };
+  var csv = '﻿' + names.map(cell).join(',') + '\r\n' + rows.map(function (r) { return cols.map(function (c) { return cell(r[c]); }).join(','); }).join('\r\n');
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+  a.download = '腸胃鏡滿意度_' + today() + '.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+
+/* ---------- 上傳（離線時留在平板，連上網路自動補傳；後端以系統編號去重） ---------- */
+var syncing = false, syncMsg = '';
+function pending() { return records.filter(function (r) { return r.status === 'done' && !r.uploaded; }); }
+function jsonp(params, cb) {
+  var name = '__gi' + Date.now() + Math.floor(Math.random() * 1e5), s = document.createElement('script'), done = false;
+  var fin = function (d) { if (done) return; done = true; clearTimeout(t); try { delete window[name]; } catch (e) {} s.remove(); cb(d); };
+  var t = setTimeout(function () { fin(null); }, 15000);
+  window[name] = fin; s.onerror = function () { fin(null); };
+  var qs = Object.keys(params).map(function (k) { return encodeURIComponent(k) + '=' + encodeURIComponent(params[k]); }).join('&');
+  s.src = API + '?' + qs + '&callback=' + name + '&_=' + Date.now();
+  document.head.appendChild(s);
+}
+function payload(r) { var o = {}; Object.keys(r).forEach(function (k) { if (k !== 'bed' && k !== 'status' && k !== 'uploaded') o[k] = r[k]; }); return o; }
+function sync() {
+  if (syncing || !API || !getToken()) { updateSyncUI(); return; }
+  var list = pending().slice(0, 20);
+  if (!list.length) { syncMsg = ''; updateSyncUI(); return; }
+  syncing = true; syncMsg = ''; updateSyncUI();
+  var ids = list.map(function (r) { return r.id; });
+  var body = new URLSearchParams();
+  body.set('action', 'save'); body.set('token', getToken()); body.set('data', JSON.stringify(list.map(payload)));
+  var end = function (msg) { syncing = false; syncMsg = msg; updateSyncUI(); };
+  fetch(API, { method: 'POST', mode: 'no-cors', body: body }).then(function () {
+    setTimeout(function () {
+      jsonp({ action: 'check', token: getToken(), ids: ids.join(',') }, function (d) {
+        if (!d) return end('目前連不上網路，稍後會自動重試');
+        if (!d.ok) return end('上傳金鑰不正確，請按「設定」重新輸入');
+        var found = {}; (d.found || []).forEach(function (x) { found[x] = 1; });
+        var stamp = new Date().toISOString();
+        records.forEach(function (r) { if (found[r.id] && r.status === 'done') { r.uploaded = true; r.uploadedAt = stamp; } });
+        save(records);
+        if (view === 'home') render();
+        end('');
+        if (pending().length && (d.found || []).length) setTimeout(sync, 500);
+      });
+    }, 2500);
+  }).catch(function () { end('目前連不上網路，稍後會自動重試'); });
+}
+function updateSyncUI() {
+  var box = document.getElementById('syncBox'); if (!box) return;
+  var n = pending().length, h;
+  if (!API) h = '<div class="sync wait"><span>尚未設定後端網址，問卷只存在這台平板。</span></div>';
+  else if (!getToken()) h = '<div class="sync wait"><span>尚未輸入上傳金鑰，問卷只存在這台平板。</span></div>';
+  else if (syncing) h = '<div class="sync"><span>上傳中…（' + n + ' 份）</span></div>';
+  else if (n) h = '<div class="sync wait"><span>待上傳 <b>' + n + '</b> 份。' + esc(syncMsg || '連上網路後會自動上傳') + '</span><button class="btn small" id="syncNow">立即上傳</button></div>';
+  else h = '<div class="sync"><span>✔ 所有完成的問卷都已上傳</span></div>';
+  box.innerHTML = h;
+  var b = document.getElementById('syncNow'); if (b) b.addEventListener('click', sync);
+}
+function prune() { // 已上傳超過 KEEP_DAYS 天的問卷從平板移除（Sheet 上仍有）
+  var limit = Date.now() - KEEP_DAYS * 86400000, before = records.length;
+  records = records.filter(function (r) { return !(r.uploaded && r.uploadedAt && Date.parse(r.uploadedAt) < limit); });
+  if (records.length !== before) save(records);
+}
+window.addEventListener('online', sync);
+document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
+setInterval(sync, 60000);
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(function () {});
+
+prune();
+render();
+sync();
+</script>
+</body>
+</html>
