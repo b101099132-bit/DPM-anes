@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>品管紀錄 | DPM-anes</title>
+<style>
+  body { font-family: "Microsoft JhengHei", system-ui, sans-serif; background: #f0f4f8; margin: 0; padding: 20px; color: #223; }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  h1 { font-size: 1.3rem; color: #1a3c5e; }
+  h1 a { font-size: .85rem; margin-left: 12px; font-weight: normal; }
+  .card { background: #fff; border-radius: 10px; box-shadow: 0 1px 6px rgba(0,0,0,.06); padding: 16px 20px; margin-bottom: 16px; }
+  .card h2 { font-size: 1.05rem; color: #1a5e9e; margin: 0 0 12px; border-left: 4px solid #1a5e9e; padding-left: 8px; }
+  .card h3 { font-size: .95rem; color: #1a3c5e; margin: 16px 0 8px; }
+  .layout { display: grid; grid-template-columns: 380px 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .layout { grid-template-columns: 1fr; } }
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; font-size: .9rem; }
+  select, input[type=text], input[type=date], textarea { font: inherit; font-size: .9rem; padding: 4px 6px; border: 1px solid #bcd; border-radius: 6px; }
+  textarea { width: 100%; box-sizing: border-box; min-height: 54px; }
+  button { font: inherit; font-size: .88rem; padding: 5px 12px; border: 0; border-radius: 6px; background: #1a5e9e; color: #fff; cursor: pointer; }
+  button.ghost { background: #eef4fa; color: #1a5e9e; }
+  button.small { padding: 2px 8px; font-size: .8rem; }
+  table { border-collapse: collapse; width: 100%; font-size: .86rem; }
+  th, td { border-bottom: 1px solid #e3ecf3; padding: 6px 6px; text-align: left; vertical-align: top; }
+  th { color: #567; font-weight: normal; font-size: .8rem; }
+  tr.issue { cursor: pointer; }
+  tr.issue:hover { background: #f5f9fd; }
+  tr.issue.sel { background: #e3eefa; }
+  .tag { display: inline-block; font-size: .75rem; padding: 1px 6px; border-radius: 10px; background: #eef4fa; color: #1a5e9e; margin-right: 4px; white-space: nowrap; }
+  .tag.closed { background: #eee; color: #777; }
+  .tag.root { background: #fde3e1; color: #c0392b; font-weight: bold; }
+  .tag.del { background: #444; color: #fff; }
+  .tag.cur { background: #fff3cd; color: #8a6d00; }
+  .code { font-family: Consolas, monospace; font-weight: bold; color: #1a3c5e; margin-right: 6px; }
+  .meta { color: #89a; font-size: .76rem; margin-top: 2px; }
+  .entry { padding: 6px 8px; border-radius: 6px; margin-bottom: 4px; background: #fafcfe; border: 1px solid #edf2f7; }
+  .entry.deleted { opacity: .5; text-decoration: line-through; }
+  .entry .row { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+  ul.tree { list-style: none; margin: 0; padding-left: 18px; border-left: 2px solid #dbe7f2; }
+  ul.tree.top { padding-left: 0; border-left: 0; }
+  .catbox { margin-bottom: 12px; }
+  .catbox > .cathead { font-weight: bold; color: #1a5e9e; margin-bottom: 4px; }
+  .editor { background: #fffbea; border: 1px solid #f1e3a6; border-radius: 8px; padding: 10px; margin: 6px 0; }
+  .editor label { display: inline-block; margin: 4px 10px 4px 0; font-size: .85rem; }
+  .muted { color: #89a; font-size: .85rem; }
+  #status { color: #789; margin-bottom: 10px; }
+  .err { color: #c0392b; font-weight: bold; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>品管紀錄（LINE 品管紀錄機器人）
+    <a href="#" id="dashLink">← 管理儀表板</a>
+  </h1>
+  <div id="status">載入中…</div>
+
+  <div class="layout" id="main" style="display:none">
+    <div>
+      <div class="card">
+        <h2>議題</h2>
+        <div class="filters">
+          <select id="fGroup" onchange="renderList()"></select>
+          <select id="fStatus" onchange="renderList()">
+            <option value="進行中">進行中</option><option value="已結案">已結案</option><option value="">全部</option>
+          </select>
+          <label><input type="checkbox" id="fDel" onchange="renderAll()"> 顯示已刪除</label>
+          <button class="ghost small" onclick="load()">重新整理</button>
+        </div>
+        <table><thead><tr><th>編號</th><th>標題</th><th>群組</th><th>條目</th></tr></thead><tbody id="issueList"></tbody></table>
+      </div>
+      <div class="card">
+        <h2>已綁定成員</h2>
+        <div id="members" class="muted"></div>
+      </div>
+    </div>
+
+    <div class="card" id="detail"><div class="muted">請從左邊選一個議題。</div></div>
+  </div>
+</div>
+
+<script src="config.js?v=7"></script>
+<script src="common.js?v=7"></script>
+<script>
+var D = null, SEL = '', EDIT = '';   // EDIT＝正在編輯的條目代號（'' 表示沒有；'#issue' 表示編輯議題；'+new' 表示補登）
+
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function setStatus(html) { document.getElementById('status').innerHTML = html; }
+
+init();
+function init() {
+  var code = getPasscode();
+  if (!code) { location.href = 'index.html'; return; }
+  document.getElementById('dashLink').href = 'dashboard.html#' + encodeURIComponent(code);
+  load();
+}
+function load(keepMsg) {
+  if (!keepMsg) setStatus('載入中…');
+  jsonp({ action: 'qiList', passcode: getPasscode() }, function (res) {
+    if (!res || !res.ok) { setStatus('<span class="err">' + esc((res && res.error) || '讀取失敗') + '</span>'); return; }
+    D = res;
+    if (!keepMsg) setStatus('');
+    document.getElementById('main').style.display = '';
+    renderGroups(); renderAll();
+  }, function () { setStatus('<span class="err">連線失敗，請稍後再試</span>'); });
+}
+function renderAll() { renderList(); renderDetail(); renderMembers(); }
+
+function groupName(gid) { var g = (D.groups || []).filter(function (x) { return x.id === gid; })[0]; return g ? g.name : (gid ? gid.slice(0, 8) : '後台'); }
+function renderGroups() {
+  var sel = document.getElementById('fGroup'), cur = sel.value;
+  sel.innerHTML = '<option value="">全部群組</option>' + D.groups.map(function (g) {
+    return '<option value="' + esc(g.id) + '">' + esc(g.name) + (g.active ? '' : '（已移出）') + '</option>';
+  }).join('');
+  sel.value = cur;
+}
+function showDel() { return document.getElementById('fDel').checked; }
+function entriesOf(id) { return D.entries.filter(function (e) { return e.issue === id && (showDel() || !e.del); }); }
+function issueOf(id) { return D.issues.filter(function (x) { return x.id === id; })[0]; }
+function isCurrent(x) { return D.groups.some(function (g) { return g.id === x.gid && g.current === x.id; }); }
+
+function renderList() {
+  var g = document.getElementById('fGroup').value, st = document.getElementById('fStatus').value;
+  var list = D.issues.filter(function (x) { return (!g || x.gid === g) && (!st || x.status === st) && (showDel() || !x.del); })
+    .sort(function (a, b) { return a.id < b.id ? 1 : -1; });
+  document.getElementById('issueList').innerHTML = list.length ? list.map(function (x) {
+    var n = D.entries.filter(function (e) { return e.issue === x.id && !e.del; }).length;
+    return '<tr class="issue' + (x.id === SEL ? ' sel' : '') + '" onclick="pick(\'' + x.id + '\')"><td class="code">' + x.id + '</td><td>' + esc(x.title)
+      + (x.status === '已結案' ? ' <span class="tag closed">已結案</span>' : '') + (isCurrent(x) ? ' <span class="tag cur">目前議題</span>' : '')
+      + (x.del ? ' <span class="tag del">已刪除</span>' : '') + '<div class="meta">' + esc(x.created) + '　' + esc(x.by) + '</div></td><td class="muted">'
+      + esc(x.gname || groupName(x.gid)) + '</td><td>' + n + '</td></tr>';
+  }).join('') : '<tr><td colspan="4" class="muted">沒有符合的議題</td></tr>';
+}
+function pick(id) { SEL = id; EDIT = ''; renderList(); renderDetail(); }
+
+/* ---------- 議題明細 ---------- */
+function renderDetail() {
+  var box = document.getElementById('detail'), x = SEL && issueOf(SEL);
+  if (!x) { box.innerHTML = '<div class="muted">請從左邊選一個議題。</div>'; return; }
+  var es = entriesOf(x.id), h = '';
+  h += '<h2>#' + x.id + '　' + esc(x.title) + '</h2>';
+  h += '<div class="muted">群組：' + esc(x.gname || groupName(x.gid)) + '　建立：' + esc(x.created) + ' ' + esc(x.by)
+    + (x.closed ? '　結案：' + esc(x.closed) : '') + '　<button class="ghost small" onclick="edit(\'#issue\')">編輯議題</button></div>';
+  if (EDIT === '#issue') h += issueEditor(x);
+
+  h += '<h3>問題（魚頭）</h3>' + (listOf(es, '問題') || '<div class="muted">尚無</div>');
+  h += '<h3>原因與 5 Why</h3>' + causeTree(es);
+  h += '<h3>對策</h3>' + (listOf(es, '對策') || '<div class="muted">尚無</div>');
+  h += '<h3>決議</h3>' + (listOf(es, '決議') || '<div class="muted">尚無</div>');
+  h += '<h3>後台補登</h3>' + (EDIT === '+new' ? newEditor(x) : '<button class="ghost" onclick="edit(\'+new\')">＋ 新增一則</button>');
+  box.innerHTML = h;
+}
+function listOf(es, type) { return es.filter(function (e) { return e.type === type; }).map(entryHtml).join(''); }
+function entryHtml(e) {
+  var tags = '';
+  if (e.root) tags += '<span class="tag root">真因</span>';
+  if (e.type === '對策') tags += '<span class="tag">' + esc(e.ast || '未開始') + '</span>' + (e.owner ? '<span class="tag">負責：' + esc(e.owner) + '</span>' : '')
+    + (e.due ? '<span class="tag">期限 ' + esc(e.due) + '</span>' : '');
+  if (e.mrn) tags += '<span class="tag">病歷號 ' + esc(e.mrn) + '</span>';
+  if (e.del) tags += '<span class="tag del">已刪除</span>';
+  var h = '<div class="entry' + (e.del ? ' deleted' : '') + '"><div class="row"><div><span class="code">' + e.code + '</span>' + esc(e.content) + ' ' + tags
+    + '<div class="meta">' + esc(e.by) + '　' + esc(e.at) + (e.modAt ? '　（' + esc(e.modBy) + ' 修改於 ' + esc(e.modAt) + '）' : '')
+    + (e.raw && e.raw !== '（後台補登）' ? '　<span title="' + esc(e.raw) + '">原始訊息</span>' : '') + '</div></div>'
+    + '<button class="ghost small" onclick="edit(\'' + e.code + '\')">編輯</button></div></div>';
+  if (EDIT === e.code) h += entryEditor(e);
+  return h;
+}
+/* 原因樹：依魚骨六大類分組，每類底下是原因，再往下是 5 Why */
+function causeTree(es) {
+  var cs = es.filter(function (e) { return e.type === '原因' || e.type === '為什麼'; });
+  if (!cs.length) return '<div class="muted">尚無</div>';
+  var codes = {}, kids = {};
+  cs.forEach(function (e) { codes[e.code] = 1; });
+  cs.forEach(function (e) { if (e.type === '為什麼' && codes[e.parent]) (kids[e.parent] = kids[e.parent] || []).push(e); });
+  var roots = cs.filter(function (e) { return !(e.type === '為什麼' && codes[e.parent]); });
+  function sub(e) {
+    var k = kids[e.code] || [];
+    return '<li>' + entryHtml(e) + (k.length ? '<ul class="tree">' + k.map(sub).join('') + '</ul>' : '') + '</li>';
+  }
+  return D.cats.map(function (c) {
+    var rs = roots.filter(function (e) { return (e.cat || '未分類') === c; });
+    if (!rs.length) return '';
+    return '<div class="catbox"><div class="cathead">' + catLabel(c) + '</div><ul class="tree top">' + rs.map(sub).join('') + '</ul></div>';
+  }).join('');
+}
+function catLabel(c) { return { '人': '人（人員）', '機': '機（設備）', '料': '料（藥材耗材）', '法': '法（流程制度）', '環': '環（環境）', '測': '測（量測監測）', '未分類': '未分類' }[c] || c; }
+function edit(code) { EDIT = (EDIT === code) ? '' : code; renderDetail(); }
+
+/* ---------- 編輯器 ---------- */
+function opts(arr, v) { return arr.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join(''); }
+function issueEditor(x) {
+  return '<div class="editor"><div class="grid2"><label>標題 <input type="text" id="eTitle" size="36" value="' + esc(x.title) + '"></label>'
+    + '<label>狀態 <select id="eStatus">' + opts(['進行中', '已結案'], x.status) + '</select></label>'
+    + '<label><input type="checkbox" id="eDel"' + (x.del ? ' checked' : '') + '> 刪除這個議題</label></div>'
+    + '<button onclick="saveIssue()">儲存</button> <button class="ghost" onclick="edit(\'\')">取消</button></div>';
+}
+function fieldsFor(type, e) {
+  e = e || {};
+  var h = '<label style="display:block">內容 <textarea id="eContent">' + esc(e.content) + '</textarea></label><div class="grid2">';
+  if (type === '原因' || type === '為什麼') {
+    h += '<label>類別 <select id="eCat">' + opts(D.cats, e.cat || '未分類') + '</select></label>';
+    if (type === '為什麼') h += '<label>接在哪一則之下 <input type="text" id="eParent" size="6" value="' + esc(e.parent) + '" placeholder="C3"></label>';
+    h += '<label><input type="checkbox" id="eRoot"' + (e.root ? ' checked' : '') + '> 真因</label>';
+  }
+  if (type === '對策') {
+    h += '<label>負責人 <input type="text" id="eOwner" size="14" value="' + esc(e.owner) + '"></label>'
+      + '<label>期限 <input type="date" id="eDue" value="' + esc(e.due) + '"></label>'
+      + '<label>狀態 <select id="eAst">' + opts(D.actStatus, e.ast || '未開始') + '</select></label>';
+  }
+  h += '<label>病歷號 <input type="text" id="eMrn" size="18" value="' + esc(e.mrn) + '" placeholder="多筆用逗號分隔"></label></div>';
+  return h;
+}
+function entryEditor(e) {
+  return '<div class="editor">' + fieldsFor(e.type, e)
+    + '<label><input type="checkbox" id="eDel"' + (e.del ? ' checked' : '') + '> 刪除這則</label><br>'
+    + (e.raw && e.raw !== '（後台補登）' ? '<div class="meta">LINE 原始訊息（不會被修改）：' + esc(e.raw) + '</div>' : '')
+    + '<button onclick="saveEntry(\'' + e.code + '\')">儲存</button> <button class="ghost" onclick="edit(\'\')">取消</button></div>';
+}
+function newEditor() {
+  var t = window._newType || '原因';
+  return '<div class="editor"><label>類型 <select id="eType" onchange="window._newType=this.value;renderDetail()">' + opts(D.types, t) + '</select></label>'
+    + fieldsFor(t, {}) + '<button onclick="addEntry()">新增</button> <button class="ghost" onclick="edit(\'\')">取消</button></div>';
+}
+function val(id) { var el = document.getElementById(id); return el ? (el.type === 'checkbox' ? el.checked : el.value) : ''; }
+function collect() {
+  return { content: val('eContent'), cat: val('eCat'), parent: val('eParent'), root: val('eRoot') === true, owner: val('eOwner'),
+    due: val('eDue'), ast: val('eAst'), mrn: val('eMrn'), deleted: val('eDel') === true };
+}
+
+/* ---------- 寫入（no-cors；送出後延遲回讀確認） ---------- */
+function post(params, label) {
+  fetch(API_URL, { method: 'POST', mode: 'no-cors', body: new URLSearchParams(Object.assign({ passcode: getPasscode() }, params)) });
+  setStatus(label + '已送出，2 秒後重新讀取…');
+  EDIT = '';
+  setTimeout(function () { load(true); setStatus(label + '完成（已重新讀取，請確認內容）'); }, 2500);
+}
+function saveIssue() {
+  var d = { title: val('eTitle'), status: val('eStatus'), deleted: val('eDel') === true };
+  if (d.deleted && !confirm('確定刪除議題 #' + SEL + '？（之後可勾「顯示已刪除」找回）')) return;
+  post({ action: 'qiSaveIssue', id: SEL, data: JSON.stringify(d) }, '議題');
+}
+function saveEntry(code) {
+  var d = collect();
+  if (!d.content.trim()) { alert('內容不能空白'); return; }
+  post({ action: 'qiSaveEntry', issue: SEL, code: code, data: JSON.stringify(d) }, code + ' ');
+}
+function addEntry() {
+  var d = collect(); d.type = val('eType');
+  if (!d.content.trim()) { alert('內容不能空白'); return; }
+  post({ action: 'qiAddEntry', issue: SEL, data: JSON.stringify(d) }, '補登');
+}
+
+function renderMembers() {
+  var m = D.members || [];
+  document.getElementById('members').innerHTML = m.length ? '<table><tr><th>姓名</th><th>職類</th><th>LINE 名稱</th></tr>'
+    + m.map(function (x) { return '<tr><td>' + esc(x.name) + '</td><td>' + esc(x.role) + '</td><td class="muted">' + esc(x.display) + '</td></tr>'; }).join('') + '</table>'
+    : '尚無。成員在群組打「綁定 姓名 職類」即可登記。';
+}
+</script>
+</body>
+</html>
