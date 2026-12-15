@@ -144,17 +144,32 @@ function renderDetail() {
     + (x.closed ? '　結案：' + esc(x.closed) : '') + '　<button class="ghost small" onclick="edit(\'#issue\')">編輯議題</button></div>';
   if (EDIT === '#issue') h += issueEditor(x);
 
-  h += '<h3>問題（魚頭）</h3>' + (listOf(es, '問題') || '<div class="muted">尚無</div>');
+  h += '<h3>問題（魚頭）</h3>' + (es.filter(function (e) { return e.type === '問題'; }).map(function (p) { return entryHtml(p) + linkedOf(es, p); }).join('') || '<div class="muted">尚無</div>');
   h += '<h3>原因與 5 Why</h3>' + causeTree(es);
   h += '<h3>對策</h3>' + (listOf(es, '對策') || '<div class="muted">尚無</div>');
   h += '<h3>決議</h3>' + (listOf(es, '決議') || '<div class="muted">尚無</div>');
   h += '<h3>後台補登</h3>' + (EDIT === '+new' ? newEditor(x) : '<button class="ghost" onclick="edit(\'+new\')">＋ 新增一則</button>');
   box.innerHTML = h;
 }
+/* 問題底下列出對應的原因與對策（問題 → 原因 → 對策），一眼看出每個事件的處理鏈 */
+function linkedOf(es, p) {
+  function acts(code) { return es.filter(function (a) { return a.type === '對策' && a.parent === code; }); }
+  var cs = es.filter(function (c) { return c.type === '原因' && c.parent === p.code; }), direct = acts(p.code);
+  if (!cs.length && !direct.length) return '';
+  var h = '<div class="meta" style="margin:-2px 0 8px 18px;line-height:1.7">';
+  cs.forEach(function (c) {
+    h += '└ <b>' + c.code + '</b> ' + esc(c.content) + (c.root ? ' <span class="tag root">真因</span>' : '') + '<br>';
+    acts(c.code).forEach(function (a) { h += '　　→ <b>' + a.code + '</b> ' + esc(a.content) + '<br>'; });
+  });
+  direct.forEach(function (a) { h += '└ → <b>' + a.code + '</b> ' + esc(a.content) + '<br>'; });
+  return h + '</div>';
+}
 function listOf(es, type) { return es.filter(function (e) { return e.type === type; }).map(entryHtml).join(''); }
 function entryHtml(e) {
   var tags = '';
   if (e.root) tags += '<span class="tag root">真因</span>';
+  if (e.parent && e.type === '原因') tags += '<span class="tag">屬於 ' + esc(e.parent) + '</span>';
+  if (e.parent && e.type === '對策') tags += '<span class="tag">對應 ' + esc(e.parent) + '</span>';
   if (e.type === '對策') tags += '<span class="tag">' + esc(e.ast || '未開始') + '</span>' + (e.owner ? '<span class="tag">負責：' + esc(e.owner) + '</span>' : '')
     + (e.due ? '<span class="tag">期限 ' + esc(e.due) + '</span>' : '');
   if (e.mrn) tags += '<span class="tag">病歷號 ' + esc(e.mrn) + '</span>';
@@ -200,11 +215,13 @@ function fieldsFor(type, e) {
   var h = '<label style="display:block">內容 <textarea id="eContent">' + esc(e.content) + '</textarea></label><div class="grid2">';
   if (type === '原因' || type === '為什麼') {
     h += '<label>類別 <select id="eCat">' + opts(D.cats, e.cat || '未分類') + '</select></label>';
+    if (type === '原因') h += '<label>屬於哪個問題 <input type="text" id="eParent" size="6" value="' + esc(e.parent) + '" placeholder="P1"></label>';
     if (type === '為什麼') h += '<label>接在哪一則之下 <input type="text" id="eParent" size="6" value="' + esc(e.parent) + '" placeholder="C3"></label>';
     h += '<label><input type="checkbox" id="eRoot"' + (e.root ? ' checked' : '') + '> 真因</label>';
   }
   if (type === '對策') {
-    h += '<label>負責人 <input type="text" id="eOwner" size="14" value="' + esc(e.owner) + '"></label>'
+    h += '<label>對應哪一則 <input type="text" id="eParent" size="6" value="' + esc(e.parent) + '" placeholder="C2 或 P1"></label>'
+      + '<label>負責人 <input type="text" id="eOwner" size="14" value="' + esc(e.owner) + '"></label>'
       + '<label>期限 <input type="date" id="eDue" value="' + esc(e.due) + '"></label>'
       + '<label>狀態 <select id="eAst">' + opts(D.actStatus, e.ast || '未開始') + '</select></label>';
   }
