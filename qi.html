@@ -200,7 +200,7 @@ function causeTree(es) {
   }).join('');
 }
 function catLabel(c) { return { '人': '人（人員）', '機': '機（設備）', '料': '料（藥材耗材）', '法': '法（流程制度）', '環': '環（環境）', '測': '測（量測監測）', '未分類': '未分類' }[c] || c; }
-function edit(code) { EDIT = (EDIT === code) ? '' : code; renderDetail(); }
+function edit(code) { EDIT = (EDIT === code) ? '' : code; window._editType = ''; window._editDraft = null; renderDetail(); }
 
 /* ---------- 編輯器 ---------- */
 function opts(arr, v) { return arr.map(function (o) { return '<option' + (o === v ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join(''); }
@@ -228,8 +228,19 @@ function fieldsFor(type, e) {
   h += '<label>病歷號 <input type="text" id="eMrn" size="18" value="' + esc(e.mrn) + '" placeholder="多筆用逗號分隔"></label></div>';
   return h;
 }
+/* 改類型：切換時保留已輸入的內容，重畫該類型的欄位 */
+function switchEditType(t) { window._editDraft = collect(); window._editType = t; renderDetail(); }
 function entryEditor(e) {
-  return '<div class="editor">' + fieldsFor(e.type, e)
+  var t = window._editType || e.type, v = e;
+  if (window._editDraft) { v = Object.assign({}, e, window._editDraft); v.type = t; }
+  var kids = D.entries.filter(function (x) { return x.issue === e.issue && x.parent === e.code && !x.del; });
+  var pre = { '問題': 'P', '原因': 'C', '為什麼': 'C', '對策': 'A', '決議': 'D' };
+  var note = t !== e.type ? '<div class="meta" style="color:#b9770e">類型由「' + e.type + '」改為「' + t + '」'
+    + (pre[t] !== pre[e.type] ? '，儲存後代號會換成新的 ' + pre[t] + ' 開頭代號' : '')
+    + (kids.length ? '；掛在 ' + e.code + ' 底下的 ' + kids.length + ' 則（' + kids.map(function (k) { return k.code; }).join('、') + '）會自動跟著調整' : '')
+    + (t === '原因' ? '。記得填「屬於哪個問題」' : t === '為什麼' ? '。記得填「接在哪一則之下」' : '') + '</div>' : '';
+  return '<div class="editor"><label>類型 <select id="eType" onchange="switchEditType(this.value)">' + opts(D.types, t) + '</select></label>' + note
+    + fieldsFor(t, v)
     + '<label><input type="checkbox" id="eDel"' + (e.del ? ' checked' : '') + '> 刪除這則</label><br>'
     + (e.raw && e.raw !== '（後台補登）' ? '<div class="meta">LINE 原始訊息（不會被修改）：' + esc(e.raw) + '</div>' : '')
     + '<button onclick="saveEntry(\'' + e.code + '\')">儲存</button> <button class="ghost" onclick="edit(\'\')">取消</button></div>';
@@ -258,8 +269,9 @@ function saveIssue() {
   post({ action: 'qiSaveIssue', id: SEL, data: JSON.stringify(d) }, '議題');
 }
 function saveEntry(code) {
-  var d = collect();
+  var d = collect(); d.type = val('eType');
   if (!d.content.trim()) { alert('內容不能空白'); return; }
+  window._editType = ''; window._editDraft = null;
   post({ action: 'qiSaveEntry', issue: SEL, code: code, data: JSON.stringify(d) }, code + ' ');
 }
 function addEntry() {
