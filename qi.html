@@ -171,7 +171,8 @@ function entryHtml(e) {
   if (e.parent && e.type === '原因') tags += '<span class="tag">屬於 ' + esc(e.parent) + '</span>';
   if (e.parent && e.type === '對策') tags += '<span class="tag">對應 ' + esc(e.parent) + '</span>';
   if (e.type === '對策') tags += '<span class="tag">' + esc(e.ast || '未開始') + '</span>' + (e.owner ? '<span class="tag">負責：' + esc(e.owner) + '</span>' : '')
-    + (e.due ? '<span class="tag">期限 ' + esc(e.due) + '</span>' : '');
+    + (e.due ? '<span class="tag">期限 ' + esc(e.due) + '</span>' : '')
+    + (e.decided ? '<span class="tag">決議 ' + esc(e.decided) + '</span>' : '') + (e.impl ? '<span class="tag">實施 ' + esc(e.impl) + '</span>' : '');
   if (e.mrn) tags += '<span class="tag">病歷號 ' + esc(e.mrn) + '</span>';
   if (e.del) tags += '<span class="tag del">已刪除</span>';
   var h = '<div class="entry' + (e.del ? ' deleted' : '') + '"><div class="row"><div><span class="code">' + e.code + '</span>' + esc(e.content) + ' ' + tags
@@ -223,7 +224,9 @@ function fieldsFor(type, e) {
     h += '<label>對應哪一則 <input type="text" id="eParent" size="6" value="' + esc(e.parent) + '" placeholder="C2 或 P1"></label>'
       + '<label>負責人 <input type="text" id="eOwner" size="14" value="' + esc(e.owner) + '"></label>'
       + '<label>期限 <input type="date" id="eDue" value="' + esc(e.due) + '"></label>'
-      + '<label>狀態 <select id="eAst">' + opts(D.actStatus, e.ast || '未開始') + '</select></label>';
+      + '<label>狀態 <select id="eAst">' + opts(D.actStatus, e.ast || '未開始') + '</select></label>'
+      + '<label>決議日（開會） <input type="date" id="eDecided" value="' + esc(e.decided) + '"></label>'
+      + '<label>實施日（第一例） <input type="date" id="eImpl" value="' + esc(e.impl) + '"></label>';
   }
   h += '<label>病歷號 <input type="text" id="eMrn" size="18" value="' + esc(e.mrn) + '" placeholder="多筆用逗號分隔"></label></div>';
   return h;
@@ -253,7 +256,7 @@ function newEditor() {
 function val(id) { var el = document.getElementById(id); return el ? (el.type === 'checkbox' ? el.checked : el.value) : ''; }
 function collect() {
   return { content: val('eContent'), cat: val('eCat'), parent: val('eParent'), root: val('eRoot') === true, owner: val('eOwner'),
-    due: val('eDue'), ast: val('eAst'), mrn: val('eMrn'), deleted: val('eDel') === true };
+    due: val('eDue'), ast: val('eAst'), mrn: val('eMrn'), decided: val('eDecided'), impl: val('eImpl'), deleted: val('eDel') === true };
 }
 
 /* ---------- 寫入（no-cors；送出後延遲回讀確認） ---------- */
