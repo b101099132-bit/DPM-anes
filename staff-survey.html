@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>員工滿意度 | DPM-anes</title>
+<style>
+  body { font-family: "Microsoft JhengHei", system-ui, sans-serif; background: #f0f4f8; margin: 0; padding: 20px; color: #223; }
+  .wrap { max-width: 1250px; margin: 0 auto; }
+  h1 { font-size: 1.3rem; color: #1a3c5e; }
+  h1 a { font-size: .85rem; margin-left: 12px; font-weight: normal; }
+  .card { background: #fff; border-radius: 10px; box-shadow: 0 1px 6px rgba(0,0,0,.06); padding: 16px 20px; margin-bottom: 16px; overflow-x: auto; }
+  .card h2 { font-size: 1.05rem; color: #1a5e9e; margin: 0 0 12px; border-left: 4px solid #1a5e9e; padding-left: 8px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; font-size: .9rem; }
+  select, input[type=number] { font: inherit; font-size: .88rem; padding: 3px 6px; border: 1px solid #bcd; border-radius: 6px; }
+  input[type=number] { width: 64px; }
+  button { font: inherit; font-size: .88rem; padding: 5px 12px; border: 0; border-radius: 6px; background: #1a5e9e; color: #fff; cursor: pointer; }
+  button.ghost { background: #eef4fa; color: #1a5e9e; }
+  button.small { padding: 2px 8px; font-size: .8rem; }
+  table { border-collapse: collapse; width: 100%; font-size: .86rem; }
+  th, td { border-bottom: 1px solid #e3ecf3; padding: 6px 7px; text-align: left; vertical-align: top; white-space: nowrap; }
+  td.t { white-space: normal; min-width: 220px; }
+  th { color: #567; font-weight: normal; font-size: .8rem; background: #f7fafc; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.dim td { background: #f3f7fb; font-weight: bold; color: #1a3c5e; }
+  tr.legacy td { color: #99a; }
+  tr.sum td { background: #eef4fa; font-weight: bold; }
+  .low { background: #fff1e0; }
+  .up { color: #1e8449; } .down { color: #c0392b; }
+  .sup { color: #aab; font-size: .78rem; }
+  .n { color: #99a; font-size: .72rem; margin-left: 3px; }
+  .muted { color: #89a; font-size: .85rem; }
+  .note { background: #fff8e1; border: 1px solid #f1e3a6; border-radius: 6px; padding: 6px 10px; font-size: .82rem; color: #7a5a00; margin-bottom: 10px; }
+  #status { color: #789; margin-bottom: 10px; }
+  .err { color: #c0392b; font-weight: bold; }
+  .op { border-bottom: 1px solid #edf2f7; padding: 6px 2px; font-size: .9rem; white-space: pre-wrap; }
+  .op .meta { color: #99a; font-size: .75rem; }
+  .result { background: #eef8ee; border: 1px solid #bfe0bf; border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: .9rem; line-height: 1.8; }
+  .result.bad { background: #fdecea; border-color: #f5c6c1; }
+  .result code { background: #fff; padding: 2px 6px; border-radius: 4px; word-break: break-all; }
+  .tag { display: inline-block; font-size: .75rem; padding: 1px 6px; border-radius: 10px; background: #eef4fa; color: #1a5e9e; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>員工滿意度問卷<a href="#" id="dashLink">← 管理儀表板</a></h1>
+  <div id="status">載入中…</div>
+  <div id="main" style="display:none">
+
+    <div class="card">
+      <h2>建立新一期問卷</h2>
+      <div class="bar">
+        西元年 <input type="number" id="nYear" min="2020" max="2100" style="width:80px" oninput="preview()">
+        <select id="nHalf" onchange="preview()"><option>年中</option><option>年終</option></select>
+        填答截止 <input type="date" id="nDeadline">
+        <button onclick="createWave()">建立表單</button>
+      </div>
+      <div class="muted" id="nPreview"></div>
+      <div id="nResult"></div>
+    </div>
+
+    <div class="card">
+      <h2>期別總覽</h2>
+      <div class="bar">
+        <button onclick="doImport()">從表單更新回覆</button>
+        <span class="muted">收件中的期別會從 Google 表單回覆重新整理（約 5 秒）；發放數填了才算得出回覆率。</span>
+      </div>
+      <table id="waveTable"></table>
+    </div>
+
+    <div class="card">
+      <h2>各期比較</h2>
+      <div class="bar">
+        職別 <select id="fRole" onchange="renderCompare()"></select>
+        院區 <select id="fSite" onchange="renderCompare()"></select>
+        年資 <select id="fYears" onchange="renderCompare()"></select>
+        <label><input type="checkbox" id="fLegacy" onchange="renderCompare()"> 顯示 114 年前後測歷史題</label>
+      </div>
+      <div class="note">分組人數少於 5 人的格子不顯示（制度規定）。平均低於 3.5 以淡橘色標示；Δ＝最新一期減前一期有資料的期別。</div>
+      <table id="cmpTable"></table>
+    </div>
+
+    <div class="card">
+      <h2>開放意見</h2>
+      <div class="bar">
+        期別 <select id="oWave" onchange="renderOpen()"></select>
+        題目 <select id="oItem" onchange="renderOpen()"></select>
+        <label><input type="checkbox" id="oHide" checked onchange="renderOpen()"> 隱藏「無」等空白回覆</label>
+      </div>
+      <div class="note">此處為原文，尚未去識別化；對外呈現前請先處理，多主題回覆依處理路徑拆分。</div>
+      <div id="openList"></div>
+    </div>
+  </div>
+</div>
+
+<script src="config.js?v=7"></script>
+<script src="common.js?v=7"></script>
+<script>
+var D = null, BG = {}, ITEM = {};
+var MIN_N = 5;   // 分組人數下限（制度：< 5 不呈現）
+
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function setStatus(h) { document.getElementById('status').innerHTML = h; }
+function f2(x) { return x == null || isNaN(x) ? '' : (Math.round(x * 100) / 100).toFixed(2); }
+
+init();
+function init() {
+  var code = getPasscode();
+  if (!code) { location.href = 'index.html'; return; }
+  document.getElementById('dashLink').href = 'dashboard.html#' + encodeURIComponent(code);
+  var now = new Date(), m = now.getMonth() + 1;
+  document.getElementById('nYear').value = now.getFullYear();
+  document.getElementById('nHalf').value = (m >= 4 && m <= 9) ? '年中' : '年終';   // 7 月年中場、12 月年終場
+  preview();
+  load();
+}
+function load(msg) {
+  if (!msg) setStatus('載入中…');
+  jsonp({ action: 'ssData', passcode: getPasscode() }, function (res) {
+    if (!res || !res.ok) { setStatus('<span class="err">' + esc((res && res.error) || '讀取失敗') + '</span>'); return; }
+    D = res; BG = {}; ITEM = {};
+    D.bg.forEach(function (r) { BG[r[0] + '#' + r[1]] = { role: r[2], years: r[3], site: r[4] }; });
+    D.items.forEach(function (it) { ITEM[it.code] = it; });
+    D.waves.sort(function (a, b) { return a.code < b.code ? -1 : 1; });
+    setStatus(msg || '');
+    document.getElementById('main').style.display = '';
+    fillFilters(); renderWaves(); renderCompare(); renderOpen();
+  }, function () { setStatus('<span class="err">連線失敗，請稍後再試</span>'); });
+}
+function opts(id, list, allLabel) {
+  var el = document.getElementById(id), cur = el.value;
+  el.innerHTML = (allLabel ? '<option value="">' + allLabel + '</option>' : '') + list.map(function (v) { return '<option>' + esc(v) + '</option>'; }).join('');
+  if (cur && list.indexOf(cur) >= 0) el.value = cur;
+}
+function uniq(a) { return a.filter(function (v, i) { return v && a.indexOf(v) === i; }); }
+function fillFilters() {
+  opts('fRole', uniq(D.bg.map(function (r) { return r[2]; })), '全部');
+  opts('fSite', uniq(D.bg.map(function (r) { return r[4]; })), '全部');
+  opts('fYears', uniq(D.bg.map(function (r) { return r[3]; })), '全部');
+  opts('oWave', D.waves.filter(function (w) { return D.open.some(function (o) { return o[0] === w.code; }); }).map(function (w) { return w.code; }).reverse(), '');
+  opts('oItem', D.items.filter(function (i) { return /^O/.test(i.code); }).map(function (i) { return i.code + ' ' + i.title; }), '全部題目');
+}
+
+/* ---------- 統計 ---------- */
+function stat(wave, code, filt) {   // 回傳 { n, avg, nps }
+  var v = D.scores.filter(function (s) {
+    if (s[0] !== wave || s[2] !== code) return false;
+    if (!filt) return true;
+    var b = BG[s[0] + '#' + s[1]] || {};
+    return (!filt.role || b.role === filt.role) && (!filt.site || b.site === filt.site) && (!filt.years || b.years === filt.years);
+  }).map(function (s) { return s[3]; });
+  if (!v.length) return { n: 0 };
+  var sum = v.reduce(function (a, b) { return a + b; }, 0);
+  return { n: v.length, avg: sum / v.length, nps: (v.filter(function (x) { return x >= 4; }).length - v.filter(function (x) { return x <= 2; }).length) / v.length };
+}
+function respondents(wave, filt) {
+  return D.bg.filter(function (r) { return r[0] === wave && (!filt.role || r[2] === filt.role) && (!filt.site || r[4] === filt.site) && (!filt.years || r[3] === filt.years); }).length;
+}
+
+/* ---------- 期別總覽 ---------- */
+function renderWaves() {
+  var h = '<tr><th>期別</th><th>名稱</th><th>調查期間</th><th>對象</th><th class="num">發放數</th><th class="num">回覆數</th><th class="num">回覆率</th>'
+    + '<th class="num">E1 整體滿意</th><th class="num">E2 推薦</th><th class="num">推薦淨值</th><th class="num">E3 留任</th><th>狀態</th><th>表單</th><th>最後匯入</th></tr>';
+  D.waves.forEach(function (w) {
+    var n = respondents(w.code, {}), e1 = stat(w.code, 'E1'), e2 = stat(w.code, 'E2'), e3 = stat(w.code, 'E3');
+    h += '<tr><td><b>' + esc(w.code) + '</b></td><td>' + esc(w.name) + '</td><td>' + esc(w.period) + '</td><td>' + esc(w.target) + '</td>'
+      + '<td class="num"><input type="number" min="0" id="iss_' + w.code + '" value="' + (w.issued || '') + '"> <button class="ghost small" onclick="saveIssued(\'' + w.code + '\')">存</button></td>'
+      + '<td class="num">' + (n || '') + '</td><td class="num">' + (w.issued && n ? Math.round(n / w.issued * 100) + '%' : '') + '</td>'
+      + '<td class="num">' + f2(e1.avg) + '</td><td class="num">' + f2(e2.avg) + '</td><td class="num">' + (e2.n ? Math.round(e2.nps * 100) + '%' : '') + '</td><td class="num">' + f2(e3.avg) + '</td>'
+      + '<td>' + (w.status ? '<span class="tag">' + esc(w.status) + '</span>' : '') + '</td>'
+      + '<td>' + (w.pubUrl ? '<a href="' + esc(w.pubUrl) + '" target="_blank">填答</a>　<a href="' + esc(w.editUrl) + '" target="_blank">編輯</a>　<button class="ghost small" onclick="copyText(\'' + esc(w.pubUrl) + '\')">複製</button>' : '')
+      + (w.status === '收件中' ? '　<button class="ghost small" onclick="closeWave(\'' + w.code + '\')">停止收件</button>' : '') + '</td>'
+      + '<td class="muted">' + esc(w.imported) + '</td></tr>';
+  });
+  document.getElementById('waveTable').innerHTML = h + '<tr><td colspan="14" class="muted">推薦淨值＝(E2 打 4–5 分人數 − 打 1–2 分人數) ÷ 填答人數</td></tr>';
+}
+
+/* ---------- 各期比較 ---------- */
+function renderCompare() {
+  var filt = { role: val('fRole'), site: val('fSite'), years: val('fYears') }, legacy = document.getElementById('fLegacy').checked;
+  var waves = D.waves.filter(function (w) { return respondents(w.code, {}) > 0; });
+  var h = '<tr><th>代碼</th><th>題目</th>' + waves.map(function (w) { return '<th class="num">' + esc(w.name || w.code) + '<br><span class="n">' + w.code + '</span></th>'; }).join('') + '<th class="num">Δ</th></tr>';
+  h += '<tr class="sum"><td>n</td><td>回覆人數</td>' + waves.map(function (w) { var n = respondents(w.code, filt); return '<td class="num">' + (n >= MIN_N ? n : (n ? '<span class="sup">n&lt;5</span>' : '')) + '</td>'; }).join('') + '<td></td></tr>';
+  var items = D.items.filter(function (i) { return !/^(BG|O|X)/.test(i.code) && (i.current || legacy); }).sort(function (a, b) { return a.order - b.order; });
+  var dimRows = {}, lastDim = '';
+  items.forEach(function (it) {
+    if (it.dim !== lastDim) { h += '<tr class="dim"><td colspan="' + (waves.length + 3) + '">' + esc(it.dim) + '</td></tr>'; lastDim = it.dim; }
+    var vals = waves.map(function (w) { var s = stat(w.code, it.code, filt); return s.n >= MIN_N ? s.avg : (s.n ? 'sup' : null); });
+    if (it.current) waves.forEach(function (w, k) { if (typeof vals[k] === 'number') { var key = it.dim; (dimRows[key] = dimRows[key] || {})[w.code] = (dimRows[key][w.code] || []).concat([vals[k]]); } });
+    h += '<tr' + (it.current ? '' : ' class="legacy"') + '><td>' + it.code + '</td><td class="t">' + esc(it.title) + '</td>' + vals.map(cell).join('') + '<td class="num">' + delta(vals) + '</td></tr>';
+  });
+  var dims = Object.keys(dimRows);
+  if (dims.length) {
+    h += '<tr class="dim"><td colspan="' + (waves.length + 3) + '">構面平均（現行核心題，各題平均的平均）</td></tr>';
+    dims.forEach(function (d) {
+      var vals = waves.map(function (w) { var a = dimRows[d][w.code]; return a && a.length ? a.reduce(function (x, y) { return x + y; }, 0) / a.length : null; });
+      h += '<tr><td></td><td class="t"><b>' + esc(d) + '</b></td>' + vals.map(cell).join('') + '<td class="num">' + delta(vals) + '</td></tr>';
+    });
+  }
+  document.getElementById('cmpTable').innerHTML = h;
+}
+function cell(v) {
+  if (v === 'sup') return '<td class="num"><span class="sup">n&lt;5</span></td>';
+  if (typeof v !== 'number') return '<td></td>';
+  return '<td class="num' + (v < 3.5 ? ' low' : '') + '">' + f2(v) + '</td>';
+}
+function delta(vals) {
+  var nums = vals.map(function (v, i) { return typeof v === 'number' ? [i, v] : null; }).filter(Boolean);
+  if (nums.length < 2) return '';
+  var d = nums[nums.length - 1][1] - nums[nums.length - 2][1];
+  return '<span class="' + (d > 0.005 ? 'up' : d < -0.005 ? 'down' : '') + '">' + (d > 0 ? '+' : '') + f2(d) + '</span>';
+}
+function val(id) { return document.getElementById(id).value; }
+
+/* ---------- 開放意見 ---------- */
+function renderOpen() {
+  var w = val('oWave'), it = (val('oItem') || '').split(' ')[0], hide = document.getElementById('oHide').checked;
+  var list = D.open.filter(function (o) { return o[0] === w && (!it || o[2] === it) && !(hide && /^(無|沒有|沒|無意見|none|no|n\/a|na|-|\.|。|ok)$/i.test(o[3].trim())); });
+  document.getElementById('openList').innerHTML = list.length ? list.map(function (o) {
+    return '<div class="op">' + esc(o[3]) + '<div class="meta">' + esc(o[2]) + '　回覆 #' + o[1] + '</div></div>';
+  }).join('') + '<div class="muted" style="margin-top:6px">共 ' + list.length + ' 則</div>' : '<div class="muted">沒有資料</div>';
+}
+
+/* ---------- 建立新一期／停止收件（JSONP，直接顯示結果） ---------- */
+function waveOf() {
+  var y = parseInt(val('nYear'), 10), half = val('nHalf');
+  if (!(y >= 2020 && y <= 2100)) return null;
+  return { y: y, half: half, code: (y - 1911) + (half === '年中' ? '07' : '12'), name: (y - 1911) + half, title: '耕莘麻醉部' + y + half + '滿意度問卷' };
+}
+function preview() {
+  var w = waveOf();
+  document.getElementById('nPreview').innerHTML = w ? '將建立：期別 <b>' + w.code + '</b>（' + w.name + '），表單標題「' + esc(w.title) + '」。題目與歷次完全相同，回覆直接寫進系統。' : '請填西元年';
+}
+function createWave() {
+  var w = waveOf(), dl = val('nDeadline'), box = document.getElementById('nResult');
+  if (!w) { alert('請填西元年'); return; }
+  if (!dl) { alert('請選填答截止日'); return; }
+  if (D && D.waves.some(function (x) { return x.code === w.code && x.linked; })) { alert(w.code + ' 已經建立過表單了'); return; }
+  if (!confirm('建立 ' + w.code + ' ' + w.name + ' 的表單？\n標題：' + w.title + '\n截止：' + dl)) return;
+  box.innerHTML = '<div class="result">建立中，約需 10 秒…</div>';
+  jsonp({ action: 'ssCreateWave', passcode: getPasscode(), year: w.y, half: w.half, deadline: dl }, function (r) {
+    if (!r || !r.ok) { box.innerHTML = '<div class="result bad">建立失敗：' + esc((r && r.error) || '未知錯誤') + '</div>'; return; }
+    box.innerHTML = '<div class="result">✓ 已建立 <b>' + esc(r.code + ' ' + r.name) + '</b><br>'
+      + '同仁填答網址：<code>' + esc(r.publishedUrl) + '</code> <button class="ghost small" onclick="copyText(\'' + esc(r.publishedUrl) + '\')">複製</button><br>'
+      + '表單編輯網址：<a href="' + esc(r.editUrl) + '" target="_blank">開啟</a><br>'
+      + '<span class="muted">發放前請自己試填一次確認；試填的那一筆到 DPM-anes 試算表的「' + esc(r.sheet) + '」分頁刪除。</span></div>';
+    load('已建立 ' + r.code);
+  }, function () { box.innerHTML = '<div class="result bad">連線失敗，請稍後到期別總覽確認是否已建立，不要連按。</div>'; });
+}
+function closeWave(code) {
+  if (!confirm('停止 ' + code + ' 收件？停止後同仁就不能再填，系統會做最後一次更新。')) return;
+  setStatus(code + ' 停止收件中…');
+  jsonp({ action: 'ssClose', passcode: getPasscode(), code: code }, function (r) {
+    if (!r || !r.ok) { setStatus('<span class="err">停止收件失敗：' + esc((r && r.error) || '') + '</span>'); return; }
+    load(code + ' 已停止收件並更新回覆');
+  }, function () { setStatus('<span class="err">連線失敗</span>'); });
+}
+function copyText(t) {
+  try { navigator.clipboard.writeText(t).then(function () { setStatus('已複製填答網址'); }); }
+  catch (e) { prompt('請複製：', t); }
+}
+
+/* ---------- 寫入（no-cors；送出後延遲回讀） ---------- */
+function post(params, label, wait) {
+  fetch(API_URL, { method: 'POST', mode: 'no-cors', body: new URLSearchParams(Object.assign({ passcode: getPasscode() }, params)) });
+  setStatus(label + '已送出，稍後重新讀取…');
+  setTimeout(function () { load(label + '完成（已重新讀取）'); }, wait || 2500);
+}
+function doImport() { post({ action: 'ssImport' }, '從表單更新回覆', 6000); }
+function saveIssued(code) { post({ action: 'ssSetIssued', code: code, issued: document.getElementById('iss_' + code).value }, code + ' 發放數'); }
+</script>
+</body>
+</html>
