@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ASLI 個人問卷結果</title>
+<style>
+  body { font-family: "Microsoft JhengHei", system-ui, sans-serif; background: #f0f4f8; margin: 0; padding: 16px; color: #223; }
+  .wrap { max-width: 640px; margin: 0 auto; }
+  h1 { font-size: 1.2rem; color: #1a3c5e; }
+  .card { background: #fff; border-radius: 10px; box-shadow: 0 1px 6px rgba(0,0,0,.06); padding: 14px 16px; margin-bottom: 14px; }
+  .err { color: #c0392b; }
+  h2 { font-size: 1rem; margin: 0 0 8px; color: #1a5e9e; }
+  .meta { color: #789; font-size: .82rem; margin-bottom: 6px; }
+  table { border-collapse: collapse; width: 100%; font-size: .9rem; }
+  td { border-bottom: 1px solid #edf2f7; padding: 6px 4px; }
+  td.v { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .sev { display: inline-block; font-size: .75rem; padding: 1px 7px; border-radius: 10px; background: #eef4fa; color: #1a5e9e; margin-left: 4px; }
+  .sev.hi { background: #fdecea; color: #c0392b; }
+  .guide { font-size: .82rem; color: #567; line-height: 1.7; }
+  .care { background: #fff8e1; border: 1px solid #f1e3a6; border-radius: 8px; padding: 10px 12px; font-size: .9rem; line-height: 1.7; color: #5a4300; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ASLI 個人問卷結果查詢</h1>
+  <div class="card" id="msg">讀取中…</div>
+  <div id="out"></div>
+</div>
+<script src="config.js?v=7"></script>
+<script>
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+var token = (location.hash || '').replace(/^#/, '').trim();
+if (!token) document.getElementById('msg').textContent = '請用手機掃描您的個人 QR code 開啟本頁。';
+else {
+  // 隨機碼放在網址 # 之後（不會送到網站主機），查詢時以 POST 送出
+  fetch(API_URL, { method: 'POST', body: new URLSearchParams({ action: 'asliMe', t: token }) })
+    .then(function (r) { return r.json(); })
+    .then(function (res) {
+      if (!res || !res.ok) { document.getElementById('msg').innerHTML = '<span class="err">' + esc((res && res.error) || '查詢失敗') + '</span>'; return; }
+      document.getElementById('msg').style.display = 'none';
+      show(res);
+    })
+    .catch(function () { document.getElementById('msg').innerHTML = '<span class="err">連線失敗，請稍後再試</span>'; });
+}
+function v(x) { return x === '' || x == null ? '—' : esc(x); }
+function sev(s) { return s ? '<span class="sev' + (/重度/.test(s) ? ' hi' : '') + '">' + esc(s) + '</span>' : ''; }
+function show(res) {
+  var h = '<div class="card"><h2>代號 ' + esc(res.code) + '：共 ' + res.list.length + ' 次填答</h2>'
+    + '<div class="guide">職場疲勞（CBI）0–100 分，分數越高越疲勞。DASS-21 憂鬱、焦慮、壓力分數越高越嚴重，括號為程度。'
+    + 'eHEALS 8–32 分、生理數據覺察 6–30 分，分數越高越好。SUS 0–100 分。這是您的專屬連結，請勿轉傳。</div></div>';
+  if (!res.list.length) h += '<div class="card">目前還沒有您的問卷結果。</div>';
+  res.list.slice().reverse().forEach(function (x) {
+    var rows = [];
+    if (x.cbiP !== '' || x.cbiW !== '') rows.push(['職場疲勞－個人疲勞', v(x.cbiP)], ['職場疲勞－工作疲勞', v(x.cbiW)]);
+    if (x.D !== '' || x.Dsev) rows.push(['DASS-21 憂鬱', v(x.D) + sev(x.Dsev)], ['DASS-21 焦慮', v(x.A) + sev(x.Asev)], ['DASS-21 壓力', v(x.S) + sev(x.Ssev)]);
+    if (x.eh !== '') rows.push(['電子健康識能 eHEALS', v(x.eh)]);
+    if (x.aw !== '') rows.push(['生理數據覺察', v(x.aw)]);
+    if (x.sus !== '') rows.push(['系統易用性 SUS', v(x.sus)]);
+    h += '<div class="card"><div class="meta">' + esc(x.date) + '　' + esc(x.form) + '｜' + esc(x.tp) + '</div><table>'
+      + rows.map(function (r) { return '<tr><td>' + r[0] + '</td><td class="v">' + r[1] + '</td></tr>'; }).join('') + '</table></div>';
+  });
+  h += '<div class="care">' + esc(res.care) + '</div>';
+  document.getElementById('out').innerHTML = h;
+}
+</script>
+</body>
+</html>

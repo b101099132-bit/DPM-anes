@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ASLI 問卷 | DPM-anes</title>
+<style>
+  body { font-family: "Microsoft JhengHei", system-ui, sans-serif; background: #f0f4f8; margin: 0; padding: 20px; color: #223; }
+  .wrap { max-width: 1250px; margin: 0 auto; }
+  h1 { font-size: 1.3rem; color: #1a3c5e; }
+  h1 a { font-size: .85rem; margin-left: 12px; font-weight: normal; }
+  .card { background: #fff; border-radius: 10px; box-shadow: 0 1px 6px rgba(0,0,0,.06); padding: 16px 20px; margin-bottom: 16px; overflow-x: auto; }
+  .card h2 { font-size: 1.05rem; color: #1a5e9e; margin: 0 0 12px; border-left: 4px solid #1a5e9e; padding-left: 8px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; font-size: .9rem; }
+  select, input { font: inherit; font-size: .88rem; padding: 3px 6px; border: 1px solid #bcd; border-radius: 6px; }
+  button { font: inherit; font-size: .88rem; padding: 5px 12px; border: 0; border-radius: 6px; background: #1a5e9e; color: #fff; cursor: pointer; }
+  button.ghost { background: #eef4fa; color: #1a5e9e; } button.small { padding: 2px 8px; font-size: .8rem; }
+  table { border-collapse: collapse; width: 100%; font-size: .85rem; }
+  th, td { border-bottom: 1px solid #e3ecf3; padding: 6px 7px; text-align: left; vertical-align: top; white-space: nowrap; }
+  th { color: #567; font-weight: normal; font-size: .8rem; background: #f7fafc; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .warn { background: #fdecea; border: 1px solid #f5c6c1; color: #8a2a1f; border-radius: 8px; padding: 10px 14px; margin-bottom: 14px; font-size: .92rem; }
+  .note { background: #fff8e1; border: 1px solid #f1e3a6; border-radius: 6px; padding: 6px 10px; font-size: .82rem; color: #7a5a00; margin-bottom: 10px; }
+  .muted { color: #89a; font-size: .85rem; }
+  #status { color: #789; margin-bottom: 10px; } .err { color: #c0392b; font-weight: bold; }
+  .result { background: #eef8ee; border: 1px solid #bfe0bf; border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: .88rem; line-height: 1.8; white-space: pre-wrap; }
+  .result.bad { background: #fdecea; border-color: #f5c6c1; }
+  .tag { display: inline-block; font-size: .75rem; padding: 1px 6px; border-radius: 10px; background: #eef4fa; color: #1a5e9e; }
+  .tag.t { background: #fff1e0; color: #a65c00; }
+  .care { color: #c0392b; font-weight: bold; }
+  .slips { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 10px; }
+  .slip { border: 1px dashed #889; border-radius: 6px; padding: 12px 14px; width: 330px; font-size: .86rem; line-height: 1.6; page-break-inside: avoid; background: #fff; }
+  .slip .qr svg { width: 120px; height: 120px; float: right; margin-left: 8px; }
+  @media print { body { background: #fff; padding: 0; } body.printing .wrap > *:not(#main), body.printing #main > *:not(#pinCard), body.printing #pinCard > *:not(#slips) { display: none !important; }
+    body.printing #pinCard { box-shadow: none; padding: 0; } }
+  code { background: #f5f7fa; padding: 1px 5px; border-radius: 4px; word-break: break-all; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>ASLI 電子問卷（深耕子計畫 11）<a href="#" id="dashLink">← 管理儀表板</a></h1>
+  <div class="warn">⚠ 目前為<b>測試版</b>：同仁簽妥同意書、李醫師同意前，<b>不要發放任何填答連結</b>。測試表單標題前都有【測試】。</div>
+  <div id="status">載入中…</div>
+  <div id="main" style="display:none">
+
+    <div class="card">
+      <h2>自我測試（假資料）</h2>
+      <div class="bar"><button onclick="selfTest()">建立 3 份測試表單並以假資料測試</button>
+        <span class="muted">約 1–2 分鐘。會送出 5 位假填答者（TEST01–05）的回覆，核對關懷條件與計分。</span></div>
+      <div id="tResult"></div>
+    </div>
+
+    <div class="card">
+      <h2>建立表單</h2>
+      <div class="bar">
+        <select id="kind" onchange="fillTp()"><option value="full">完整版</option><option value="short">每季短版</option><option value="sus">SUS</option></select>
+        時點 <select id="tp" onchange="syncPsqi()"></select>
+        <span id="unitBox">單位群 <label><input type="checkbox" id="uA" checked> 麻醉部（含第七部分滿意度）</label>
+          <label><input type="checkbox" id="uO"> 其他單位（不含滿意度）</label></span>
+        <span id="psqiBox"><label><input type="checkbox" id="psqi"> 含 PSQI</label> 預計填答 <input type="number" id="expN" min="1" style="width:56px"> 人</span>
+        <label><input type="checkbox" id="isTest" checked> 測試</label>
+        <button onclick="create()">建立</button>
+      </div>
+      <div class="muted">PSQI 只能在基線與第 12 個月、麻醉部表單、且預計填答 ≤<span id="pmax">6</span> 人時勾選。取消「測試」要再輸入確認字句。</div>
+      <div id="cResult"></div>
+    </div>
+
+    <div class="card" id="pinCard">
+      <h2>個人查詢 QR code（本人回饋）</h2>
+      <div class="bar">參加者代號 <input id="pinCodes" placeholder="例：A01, A02, A03" style="width:260px">
+        <button onclick="issueLinks()">產生／重設 QR code</button>
+        <button class="ghost" onclick="printSlips()">列印</button></div>
+      <div class="note">每個代號產生一條專屬查詢連結（32 位隨機碼，不用密碼；不知道連結就查不到）。<b>QR code 只在這裡顯示一次</b>（系統只存雜湊），請直接列印、裁開交本人。同一代號再產生＝重設，舊 QR code 立即失效（遺失或外流時使用）。</div>
+      <div class="muted" id="pinList"></div>
+      <div class="slips" id="slips"></div>
+    </div>
+
+    <div class="card">
+      <h2>期別總覽</h2>
+      <div class="bar"><button onclick="doImport()">從表單更新回覆</button>
+        <label><input type="checkbox" id="showTest" checked onchange="render()"> 顯示測試期別</label>
+        <a id="bookLink" target="_blank" class="muted">開啟 ASLI 試算表</a></div>
+      <table id="waveTable"></table>
+    </div>
+
+    <div class="card">
+      <h2>分數（以代號呈現）</h2>
+      <div class="bar">期別 <select id="sWave" onchange="renderScores()"></select></div>
+      <div class="note">只有管理員看得到；依同意書，主持人可見代號化分數。代號對照表不放在系統內。紅字＝符合 IRB 高分條件（第 17 或 21 題 ≥2，或憂鬱 ≥21）。</div>
+      <table id="scoreTable"></table>
+    </div>
+  </div>
+</div>
+
+<script src="config.js?v=7"></script>
+<script src="common.js?v=7"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script>
+var D = null;
+var W = { code: 0, kind: 1, tp: 2, unit: 3, psqi: 4, sat: 5, test: 6, id: 7, sheet: 8, status: 9, created: 10, imported: 11, n: 12, url: 13, edit: 14, note: 15 };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function setStatus(h) { document.getElementById('status').innerHTML = h; }
+function $(id) { return document.getElementById(id); }
+
+init();
+function init() {
+  var code = getPasscode();
+  if (!code) { location.href = 'index.html'; return; }
+  $('dashLink').href = 'dashboard.html#' + encodeURIComponent(code);
+  load();
+}
+function load(msg) {
+  jsonp({ action: 'asliData', passcode: getPasscode() }, function (res) {
+    if (!res || !res.ok) { setStatus('<span class="err">' + esc((res && res.error) || '讀取失敗') + '</span>'); return; }
+    D = res; $('main').style.display = ''; $('bookLink').href = D.book; $('pmax').textContent = D.psqiMax;
+    if (!$('tp').options.length) fillTp();
+    $('pinList').innerHTML = (D.pins || []).length ? '已產生查詢連結的代號：' + D.pins.map(function (p) { return esc(p[0]) + '<span class="muted">（' + esc(p[1]) + '）</span>'; }).join('、') : '尚未產生任何查詢連結';
+    render(); setStatus(msg || '已載入');
+  }, function () { setStatus('<span class="err">連線失敗</span>'); });
+}
+function fillTp() {
+  var k = $('kind').value;
+  $('tp').innerHTML = (D ? D.tp[k] : []).map(function (t) { return '<option value="' + t[0] + '">' + esc(t[1]) + '（' + t[0] + '）</option>'; }).join('');
+  $('unitBox').style.display = k === 'full' ? '' : 'none';
+  syncPsqi();
+}
+function syncPsqi() {
+  var k = $('kind').value, tp = $('tp').value;
+  var allowed = k === 'full' && D && D.tp.full.some(function (t) { return t[0] === tp && t[2]; });
+  $('psqiBox').style.display = k === 'full' ? '' : 'none';
+  $('psqi').disabled = !allowed; $('psqi').checked = allowed;
+}
+function create() {
+  var k = $('kind').value, units = [];
+  if ($('uA').checked) units.push('ANES'); if ($('uO').checked) units.push('OTHER');
+  if (k === 'full' && !units.length) { alert('請至少選一個單位群'); return; }
+  var test = $('isTest').checked, confirmWord = '';
+  if (!test) {
+    confirmWord = prompt('正式表單建立後就可以發放。\n請確認：同仁已簽妥同意書，且李醫師同意發放。\n確認請輸入：已簽同意書');
+    if (confirmWord !== '已簽同意書') { alert('未建立'); return; }
+  }
+  var p = { action: 'asliCreate', passcode: getPasscode(), kind: k, tp: $('tp').value, units: units.join(','),
+    psqi: $('psqi').checked && !$('psqi').disabled ? '1' : '0', expectedN: $('expN').value, test: test ? '1' : '0', confirm: test ? '' : 'SIGNED' };
+  $('cResult').innerHTML = '<div class="result">建立中…</div>';
+  jsonp(p, function (r) {
+    if (!r || !r.ok) { $('cResult').innerHTML = '<div class="result bad">建立失敗：' + esc((r && r.error) || '') + '</div>'; return; }
+    $('cResult').innerHTML = '<div class="result">' + r.made.map(function (m) { return '✓ ' + esc(m.code) + '　' + esc(m.title) + '\n填答網址：<code>' + esc(m.url) + '</code>'; }).join('\n') + '</div>';
+    load('已建立');
+  }, function () { $('cResult').innerHTML = '<div class="result bad">連線失敗，請到期別總覽確認，不要連按</div>'; });
+}
+function selfTest() {
+  if (!confirm('建立 3 份【測試】表單並送出假資料？')) return;
+  $('tResult').innerHTML = '<div class="result">測試中，約 1–2 分鐘，請勿關閉頁面…</div>';
+  jsonp({ action: 'asliSelfTest', passcode: getPasscode() }, function (r) {
+    if (!r) { $('tResult').innerHTML = '<div class="result bad">沒有回應</div>'; return; }
+    $('tResult').innerHTML = '<div class="result' + (r.ok ? '' : ' bad') + '">' + (r.ok ? '全部通過' : '有項目未通過') + '\n' + esc((r.log || []).join('\n'))
+      + ((r.links || []).length ? '\n\n測試表單（只供自己試填，不要發放）：\n' + r.links.map(function (w) { return esc(w.title) + '\n<code>' + esc(w.url) + '</code>'; }).join('\n') : '') + '</div>';
+    load('自我測試完成');
+  }, function () { $('tResult').innerHTML = '<div class="result bad">連線失敗（可能仍在後台執行），稍後重新整理看期別總覽</div>'; });
+}
+function render() {
+  var show = $('showTest').checked, rows = D.waves.filter(function (w) { return show || w[W.test] !== '是'; });
+  var h = '<tr><th>期別</th><th>表單</th><th>時點</th><th>單位群</th><th>PSQI</th><th>滿意度</th><th>狀態</th><th class="num">回覆</th><th>最後更新</th><th>連結</th><th></th></tr>';
+  rows.forEach(function (w) {
+    h += '<tr><td>' + esc(w[W.code]) + (w[W.test] === '是' ? ' <span class="tag t">測試</span>' : '') + '</td><td>' + esc(w[W.kind]) + '</td><td>' + esc(w[W.tp]) + '</td><td>' + esc(w[W.unit]) +
+      '</td><td>' + esc(w[W.psqi]) + '</td><td>' + esc(w[W.sat]) + '</td><td>' + esc(w[W.status]) + '</td><td class="num">' + esc(w[W.n]) + '</td><td>' + esc(w[W.imported]) +
+      '</td><td><a href="' + esc(w[W.url]) + '" target="_blank">填答頁</a>　<a href="' + esc(w[W.edit]) + '" target="_blank">編輯</a></td><td>' +
+      (/中$/.test(w[W.status]) ? '<button class="ghost small" onclick="closeWave(\'' + esc(w[W.code]) + '\')">停止收件</button>' : '') + '</td></tr>' +
+      (w[W.note] ? '<tr><td></td><td colspan="10" class="muted">' + esc(w[W.note]) + '</td></tr>' : '');
+  });
+  $('waveTable').innerHTML = rows.length ? h : '<tr><td class="muted">尚無期別</td></tr>';
+  var codes = rows.map(function (w) { return w[W.code]; }).filter(function (c) { return D.scores.some(function (s) { return s[0] === c; }); });
+  var cur = $('sWave').value;
+  $('sWave').innerHTML = codes.reverse().map(function (c) { return '<option' + (c === cur ? ' selected' : '') + '>' + esc(c) + '</option>'; }).join('');
+  renderScores();
+}
+function renderScores() {
+  var c = $('sWave').value, rows = D.scores.filter(function (s) { return s[0] === c; });
+  var head = ['代號', '日期', 'CBI個人', 'CBI工作', 'DASS憂鬱', 'DASS焦慮', 'DASS壓力', '憂鬱', '焦慮', '壓力', '高分條件', 'eHEALS', '覺察', 'SUS', '缺答', '備註'];
+  var h = '<tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr>';
+  rows.forEach(function (s) {
+    var v = [s[2], s[3]].concat(s.slice(4, 18));
+    h += '<tr>' + v.map(function (x, i) { return '<td' + (i === 10 && x ? ' class="care"' : (typeof x === 'number' ? ' class="num"' : '')) + '>' + esc(x) + '</td>'; }).join('') + '</tr>';
+  });
+  $('scoreTable').innerHTML = rows.length ? h : '<tr><td class="muted">尚無回覆</td></tr>';
+}
+function meUrl(token) { return location.href.replace(/[#?].*$/, '').replace(/[^\/]*$/, '') + 'asli-me.html#' + token; }
+function qrSvg(text) { try { var q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag(4, 0); } catch (e) { return '<span class="err">QR 產生失敗</span>'; } }
+function issueLinks() {
+  var codes = $('pinCodes').value.trim();
+  if (!codes) { alert('請輸入參加者代號'); return; }
+  var existing = (D.pins || []).map(function (p) { return p[0]; }).filter(function (c) { return codes.toUpperCase().split(/[\s,，、]+/).indexOf(c) >= 0; });
+  if (existing.length && !confirm('以下代號已有 QR code，繼續會重設（舊的立即失效）：\n' + existing.join('、'))) return;
+  $('slips').innerHTML = '<span class="muted">產生中…</span>';
+  jsonp({ action: 'asliLinks', passcode: getPasscode(), codes: codes }, function (r) {
+    if (!r || !r.ok) { $('slips').innerHTML = '<div class="result bad">' + esc((r && r.error) || '失敗') + '</div>'; return; }
+    $('slips').innerHTML = r.links.map(function (p) {
+      return '<div class="slip"><div class="qr">' + qrSvg(meUrl(p.token)) + '</div><b>ASLI 個人問卷結果查詢</b><br>'
+        + '參加者代號：<b>' + esc(p.code) + '</b><br>'
+        + '<span style="font-size:.78rem">手機掃描 QR code 即可查看自己的歷次問卷分數，不用密碼。這是您的專屬連結，請勿拍照分享或轉傳；遺失或外流請洽計畫主持人重設。</span></div>';
+    }).join('');
+    $('pinCodes').value = '';
+    load('已產生 ' + r.links.length + ' 組 QR code，請立即列印');
+  }, function () { $('slips').innerHTML = '<div class="result bad">連線失敗</div>'; });
+}
+function printSlips() {
+  if (!$('slips').querySelector('.slip')) { alert('沒有可列印的 QR code（只在產生當下顯示）'); return; }
+  document.body.classList.add('printing'); window.print(); document.body.classList.remove('printing');
+}
+function closeWave(code) {
+  if (!confirm('停止 ' + code + ' 收件？')) return;
+  jsonp({ action: 'asliClose', passcode: getPasscode(), code: code }, function (r) { load(r && r.ok ? code + ' 已停止收件' : '失敗：' + esc(r && r.error)); });
+}
+function doImport() {
+  fetch(API_URL, { method: 'POST', mode: 'no-cors', body: new URLSearchParams({ passcode: getPasscode(), action: 'asliImport' }) });
+  setStatus('更新中…'); setTimeout(function () { load('已從表單更新'); }, 6000);
+}
+</script>
+</body>
+</html>
