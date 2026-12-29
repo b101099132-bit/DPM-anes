@@ -42,7 +42,7 @@
     <div class="card" id="qrCard">
       <h2>建檔 QR code（給同仁手機或平板）</h2>
       <div class="note">掃過一次，手機就會記住金鑰，之後直接開建檔頁即可。QR code 含建檔金鑰，請只給訪視同仁；它只能建檔，看不到病歷號與任何紀錄。</div>
-      <div class="qr"><div id="qr"></div><div><b>術後疼痛追蹤 建檔</b><br><span class="muted">新病人：掃描 → 填病歷號、床號、阻斷種類、阻斷完成時間</span><div class="bar" style="margin-top:8px"><button class="ghost" onclick="printQr()">列印 QR code</button></div></div></div>
+      <div class="qr"><div id="qr"></div><div><b>術後疼痛追蹤 建檔</b><br><span class="muted">新病人：掃描 → 填病歷號、床號、阻斷種類、阻斷完成時間</span><div class="bar" style="margin-top:8px"><button class="ghost" onclick="printQr()">列印 QR code</button> <button class="ghost" onclick="downloadQr()">下載圖檔（PNG）</button></div></div></div>
     </div>
 
     <div class="card">
@@ -102,8 +102,21 @@ function load(msg) {
   }).catch(function () { setStatus('<span class="err">連線失敗</span>'); });
 }
 function drawQr() {
-  var url = location.href.replace(/[#?].*$/, '').replace(/[^\/]*$/, '') + 'enroll.html#k=' + encodeURIComponent(D.staffKey);
+  var url = enrollUrl();
   try { var q = qrcode(0, 'M'); q.addData(url); q.make(); $('qr').innerHTML = q.createSvgTag(4, 0); } catch (e) { $('qr').innerHTML = '<span class="err">QR 產生失敗</span>'; }
+}
+function enrollUrl() { return location.href.replace(/[#?].*$/, '').replace(/[^\/]*$/, '') + 'enroll.html#k=' + encodeURIComponent(D.staffKey); }
+function downloadQr() {
+  try {
+    var q = qrcode(0, 'M'); q.addData(enrollUrl()); q.make();
+    var n = q.getModuleCount(), cell = 14, m = 4 * cell, w = n * cell + m * 2, cap = 90;
+    var cv = document.createElement('canvas'); cv.width = w; cv.height = w + cap;
+    var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000';
+    for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(m + c * cell, m + r * cell, cell, cell);
+    g.textAlign = 'center'; g.font = 'bold 34px "Microsoft JhengHei", sans-serif'; g.fillText('術後疼痛追蹤 建檔', w / 2, w + 18);
+    g.font = '22px "Microsoft JhengHei", sans-serif'; g.fillStyle = '#555'; g.fillText('僅限麻醉部訪視同仁使用', w / 2, w + 58);
+    var a = document.createElement('a'); a.download = '術後疼痛追蹤-建檔QRcode.png'; a.href = cv.toDataURL('image/png'); document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) { alert('圖檔產生失敗：' + e); }
 }
 function printQr() { document.body.classList.add('pq'); window.print(); document.body.classList.remove('pq'); }
 function caseLabel(c) { return c[C.bed] + '｜' + (c[C.sdate] || c[C.made].slice(0, 10)) + '｜' + (c[C.block] || '?') + (c[C.mrn] ? '｜' + c[C.mrn] : '') + (c[C.st] !== '追蹤中' ? '（' + c[C.st] + '）' : ''); }
