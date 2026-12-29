@@ -42,7 +42,7 @@
     <div class="card" id="qrCard">
       <h2>建檔 QR code（給同仁手機或平板）</h2>
       <div class="note">掃過一次，手機就會記住金鑰，之後直接開建檔頁即可。QR code 含建檔金鑰，請只給訪視同仁；它只能建檔，看不到病歷號與任何紀錄。</div>
-      <div class="qr"><div id="qr"></div><div><b>術後疼痛追蹤 建檔</b><br><span class="muted">新病人：掃描 → 填病歷號、床號、阻斷種類、阻斷完成時間</span><div class="bar" style="margin-top:8px"><button class="ghost" onclick="printQr()">列印 QR code</button> <button class="ghost" onclick="downloadQr()">下載圖檔（PNG）</button></div></div></div>
+      <div class="qr"><div id="qr"></div><div><b>術後疼痛追蹤 建檔</b><br><span class="muted">新病人：掃描 → 填病歷號、床號、阻斷種類、阻斷完成時間</span><div class="bar" style="margin-top:8px"><button class="ghost" onclick="printQr()">列印 QR code</button> <button class="ghost" onclick="downloadQr()">下載圖檔（PNG）</button> <button class="ghost" onclick="copyUrl()">複製建檔網址</button></div></div></div>
     </div>
 
     <div class="card">
@@ -106,6 +106,12 @@ function drawQr() {
   try { var q = qrcode(0, 'M'); q.addData(url); q.make(); $('qr').innerHTML = q.createSvgTag(4, 0); } catch (e) { $('qr').innerHTML = '<span class="err">QR 產生失敗</span>'; }
 }
 function enrollUrl() { return location.href.replace(/[#?].*$/, '').replace(/[^\/]*$/, '') + 'enroll.html#k=' + encodeURIComponent(D.staffKey); }
+function copyUrl() {
+  var u = enrollUrl();
+  var done = function () { setStatus('已複製建檔網址（含建檔金鑰，請只傳給訪視同仁）'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(done, function () { prompt('請手動複製建檔網址：', u); });
+  else prompt('請手動複製建檔網址：', u);
+}
 function downloadQr() {
   try {
     var q = qrcode(0, 'M'); q.addData(enrollUrl()); q.make();
