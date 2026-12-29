@@ -43,13 +43,22 @@
     <input id="blockOther" placeholder="其他阻斷（選填）" style="margin-top:8px" autocomplete="off">
     <label>阻斷完成時間 <b>*</b></label><input id="blockTime" type="datetime-local">
     <div class="hint">打完阻斷的時間，請盡量準確到分鐘；之後的疼痛紀錄都以這個時間起算。</div>
+    <label>病人基本資料（選填）</label>
+    <div class="row">
+      <div><select id="sex"><option value="">性別</option><option>男</option><option>女</option></select></div>
+      <div><input id="age" inputmode="numeric" placeholder="年齡" autocomplete="off"></div>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <div><input id="height" inputmode="decimal" placeholder="身高 cm" autocomplete="off"></div>
+      <div><input id="weight" inputmode="decimal" placeholder="體重 kg" autocomplete="off"></div>
+    </div>
     <label>建檔者</label><input id="by" placeholder="您的名字" autocomplete="off">
     <button class="main" id="go" onclick="save()">建檔</button>
     <div class="msg" id="msg"></div>
   </div>
 </div>
-<script src="config.js?v=1"></script>
-<script src="api.js?v=1"></script>
+<script src="config.js?v=2"></script>
+<script src="api.js?v=2"></script>
 <script>
 var DOCTORS = ['', '李易軒', '鄒美勇', '許富凱', '楊宗樺', '王又纖', '江承', '謝宇穠', '江庭昀', '王奕晴'];
 var KEY = '', $ = function (id) { return document.getElementById(id); };
@@ -68,8 +77,10 @@ function nowLocal() { var d = new Date(); return d.getFullYear() + '-' + pad(d.g
   }).catch(function () { $('gate').style.display = ''; $('gate').textContent = '連線失敗，請確認網路後重新整理。'; });
 })();
 function reset() {
-  ['mrn', 'bed', 'surgery', 'blockOther'].forEach(function (id) { $(id).value = ''; });
-  $('doctor').value = ''; $('surgDate').value = nowLocal().slice(0, 10); $('blockTime').value = nowLocal();
+  ['mrn', 'bed', 'surgery', 'blockOther', 'sex', 'age', 'height', 'weight'].forEach(function (id) { $(id).value = ''; });
+  var doc = ''; try { doc = localStorage.getItem('pain_doctor') || ''; } catch (e) {}
+  $('doctor').value = DOCTORS.indexOf(doc) >= 0 ? doc : '';   // 麻醉醫師記住上次選的
+  $('surgDate').value = nowLocal().slice(0, 10); $('blockTime').value = nowLocal();
   Array.prototype.forEach.call(document.querySelectorAll('.chip.on'), function (c) { c.classList.remove('on'); });
 }
 function show(ok, html) { var m = $('msg'); m.className = 'msg ' + (ok ? 'ok' : 'bad'); m.innerHTML = html; }
@@ -77,12 +88,13 @@ function save() {
   var blocks = Array.prototype.map.call(document.querySelectorAll('.chip.on'), function (c) { return c.textContent; });
   if ($('blockOther').value.trim()) blocks.push($('blockOther').value.trim());
   var d = { mrn: $('mrn').value.trim(), bed: $('bed').value.trim().toUpperCase(), surgDate: $('surgDate').value, doctor: $('doctor').value, surgery: $('surgery').value.trim(),
-    block: blocks.join('+'), blockTime: $('blockTime').value.replace('T', ' '), by: $('by').value.trim(), source: '建檔頁' };
+    block: blocks.join('+'), blockTime: $('blockTime').value.replace('T', ' '), by: $('by').value.trim(), source: '建檔頁',
+    sex: $('sex').value, age: $('age').value.trim(), height: $('height').value.trim(), weight: $('weight').value.trim() };
   if (!/^\d{6,7}$/.test(d.mrn)) return show(false, '病歷號請填 6–7 位數字');
   if (!/^[A-Z]?\d{3}(-\d{1,2})?$/.test(d.bed)) return show(false, '床號格式不對（例：820、812-1）');
   if (!blocks.length) return show(false, '請選阻斷種類');
   if (!d.blockTime) return show(false, '請填阻斷完成時間');
-  try { localStorage.setItem('pain_by', d.by); } catch (e) {}
+  try { localStorage.setItem('pain_by', d.by); localStorage.setItem('pain_doctor', d.doctor); } catch (e) {}
   $('go').disabled = true; $('go').textContent = '建檔中…'; show(true, '送出中…');
   pnPost('enroll', KEY, d).then(function (r) {
     $('go').disabled = false; $('go').textContent = '建檔';

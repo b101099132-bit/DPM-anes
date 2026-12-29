@@ -79,7 +79,7 @@
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
 var KEY = '', D = null, CUR = '';
-var C = { id: 0, st: 1, bed: 2, mrn: 3, name: 4, sdate: 5, surg: 6, block: 7, tb: 8, doc: 9, src: 10, by: 11, made: 12, out: 13, note: 14 };
+var C = { id: 0, st: 1, bed: 2, mrn: 3, name: 4, sdate: 5, surg: 6, block: 7, tb: 8, doc: 9, src: 10, by: 11, made: 12, out: 13, note: 14, sex: 16, age: 17, ht: 18, wt: 19 };
 var $ = function (id) { return document.getElementById(id); }, esc = pnEsc;
 function setStatus(h) { $('status').innerHTML = h; }
 function ms(s) { var m = /^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2})/.exec(s || ''); return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]) : null; }
@@ -163,7 +163,7 @@ function renderCases() {
   });
   $('caseTable').innerHTML = rows.length ? h : '<tr><td class="muted">沒有個案</td></tr>';
 }
-var FIELDS = [['狀態', C.st, ['追蹤中', '待補', '結案', '刪除']], ['床號', C.bed], ['病歷號', C.mrn], ['姓名', C.name], ['手術日', C.sdate], ['術式', C.surg], ['阻斷種類', C.block], ['阻斷完成時間', C.tb], ['麻醉醫師', C.doc], ['出院日', C.out], ['備註', C.note]];
+var FIELDS = [['狀態', C.st, ['追蹤中', '待補', '結案', '刪除']], ['床號', C.bed], ['病歷號', C.mrn], ['姓名', C.name], ['手術日', C.sdate], ['術式', C.surg], ['阻斷種類', C.block], ['阻斷完成時間', C.tb], ['麻醉醫師', C.doc], ['出院日', C.out], ['備註', C.note], ['性別', C.sex, ['', '男', '女']], ['年齡', C.age], ['身高', C.ht], ['體重', C.wt]];
 function showCase(id) {
   var c = D.cases.filter(function (x) { return x[0] === id; })[0]; if (!c) { $('detail').style.display = 'none'; CUR = ''; return; }
   CUR = id; renderCases();
