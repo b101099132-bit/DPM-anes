@@ -87,7 +87,7 @@
     <div class="card">
       <h2>分數（以代號呈現）</h2>
       <div class="bar">期別 <select id="sWave" onchange="renderScores()"></select></div>
-      <div class="note">只有管理員看得到；依同意書，主持人可見代號化分數。代號對照表不放在系統內。紅字＝符合 IRB 高分條件（第 17 或 21 題 ≥2，或憂鬱 ≥21）。</div>
+      <div class="note">只有管理員看得到；依同意書，主持人可見代號化分數。代號對照表不放在系統內。紅字＝符合 IRB 高分條件（第 17 或 21 題 ≥2，或憂鬱 ≥21）。各題可跳答：「未作答」＝這份表單沒有作答的題數；量表有缺題時該欄空白（不計分，暫行規則）。</div>
       <table id="scoreTable"></table>
     </div>
   </div>
@@ -177,7 +177,7 @@ function render() {
 }
 function renderScores() {
   var c = $('sWave').value, rows = D.scores.filter(function (s) { return s[0] === c; });
-  var head = ['代號', '日期', 'CBI個人', 'CBI工作', 'DASS憂鬱', 'DASS焦慮', 'DASS壓力', '憂鬱', '焦慮', '壓力', '高分條件', 'eHEALS', '覺察', 'SUS', '缺答', '備註'];
+  var head = ['代號', '日期', 'CBI個人', 'CBI工作', 'DASS憂鬱', 'DASS焦慮', 'DASS壓力', '憂鬱', '焦慮', '壓力', '高分條件', 'eHEALS', '覺察', 'SUS', '未作答', '備註'];
   var h = '<tr>' + head.map(function (x) { return '<th>' + x + '</th>'; }).join('') + '</tr>';
   rows.forEach(function (s) {
     var v = [s[2], s[3]].concat(s.slice(4, 18));
