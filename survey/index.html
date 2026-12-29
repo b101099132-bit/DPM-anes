@@ -92,7 +92,7 @@ select.pickdose:disabled{border-color:var(--line);color:var(--sub);font-weight:4
 <script src="surveys.js"></script>
 <script>
 /* ===== 麻醉部病人問卷：離線可用；完成的問卷自動上傳到 Google Sheet（ANES-survey 後端）。問卷內容在 surveys.js ===== */
-var VERSION = '2.4';
+var VERSION = '2.5';
 var KEY = 'gisurvey.records', KEY_DEV = 'gisurvey.device', KEY_SEQ = 'gisurvey.seq', KEY_TOK = 'gisurvey.token', KEY_SUR = 'gisurvey.surveys', KEY_SITE = 'gisurvey.site';
 var API = String(window.SURVEY_API || '').trim();
 var SURVEYS = window.SURVEYS || [], SITES = window.SITES || [];
@@ -137,9 +137,10 @@ function followFields(sv) { return (sv.follow && sv.follow.fields) || []; }
 function allFields(sv) { return fieldsOf(sv.staff).concat(fieldsOf(sv.patient), sv.finish || []); }
 
 var records = load().map(function (r) { if (!r.survey) r.survey = 'gi'; return r; });
-var view = 'home', cur = null, alertMsg = '', missing = {}, showSetup = false, setupMsg = '', picking = false;
+var view = 'home', cur = null, alertMsg = '', missing = {}, showSetup = false, setupMsg = '', picking = false, removing = false, voidReason = '';
+var VOID_REASONS = ['病人中途不填', '選錯病人或誤點', '測試或教學', '其他'];
 
-function go(v, rec) { view = v; cur = rec || null; alertMsg = ''; missing = {}; picking = false; render(); window.scrollTo(0, 0); }
+function go(v, rec) { view = v; cur = rec || null; alertMsg = ''; missing = {}; picking = false; removing = false; voidReason = ''; render(); window.scrollTo(0, 0); }
 function persist() {
   if (cur) {
     var i = records.findIndex(function (r) { return r.id === cur.id; });
@@ -249,7 +250,7 @@ function evalFlags(sv, r) {
 function viewHome() {
   var open = records.filter(function (r) { return r.status !== 'done'; });
   var done = records.filter(function (r) { return r.status === 'done'; });
-  var doneToday = done.filter(function (r) { return r.date === today(); }).length;
+  var doneToday = done.filter(function (r) { return r.date === today() && !r.void; }).length;
   var stLabel = { nurse: '資料未完成', patient: '待病人填寫', leave: '待護理人員完成' };
   var en = enabledSurveys(), multi = SURVEYS.length > 1;
   var h = head(en.length === 1 ? en[0].name : '麻醉部病人問卷', true);
@@ -289,6 +290,19 @@ function viewHome() {
   return h;
 }
 
+// 刪除／作廢：還沒交給病人的可以直接刪除（誤點、測試、教學）；交給病人之後只能作廢並留原因，作廢紀錄照樣上傳
+function removePanel(r) {
+  var canDelete = r.status === 'nurse';
+  if (!removing) return '<div style="text-align:center;margin-top:18px"><button class="btn ghost small" id="remAsk" style="border-color:var(--line);color:var(--sub);font-weight:400">' +
+    (canDelete ? '刪除這一筆（誤點時使用）' : '作廢這一筆') + '</button></div>';
+  if (canDelete) return '<div class="card" style="margin-top:18px;border-color:var(--warn)"><h2>確定刪除這一筆？</h2><p class="hint">' + r.id + '　刪除後無法復原，也不會上傳。</p>' +
+    '<div class="actions" style="margin-top:12px"><button class="btn ghost" id="remNo">取消</button><button class="btn" id="delYes" style="background:var(--warn);border-color:var(--warn)">確定刪除</button></div></div>';
+  return '<div class="card" style="margin-top:18px;border-color:var(--warn)"><h2>作廢這一筆</h2><p class="hint">' + r.id + '　已交給病人的問卷不能刪除，只能作廢；作廢紀錄與原因會上傳留存。</p>' +
+    '<label class="f" style="margin-top:10px">作廢原因（必選）</label><div class="seg" id="voidPick">' + VOID_REASONS.map(function (x) {
+      return '<button type="button" data-v="' + esc(x) + '" class="' + (voidReason === x ? 'on' : '') + '">' + esc(x) + '</button>'; }).join('') + '</div>' +
+    '<label class="f" style="margin-top:10px">補充說明（選填）</label><input type="text" id="voidNote" autocomplete="off">' +
+    '<div class="actions" style="margin-top:12px"><button class="btn ghost" id="remNo">取消</button><button class="btn" id="voidYes" style="background:var(--warn);border-color:var(--warn)">確定作廢</button></div></div>';
+}
 function viewNurse() {
   var r = cur, sv = surveyOf(r);
   var h = head('護理人員填寫', true);
@@ -299,6 +313,7 @@ function viewNurse() {
   sv.staff.forEach(function (sec) { h += sectionHtml(sec, r, false); });
   h += '<div class="actions"><button class="btn ghost" id="back">返回清單</button>' +
     '<span style="display:flex;gap:10px"><button class="btn ghost" id="saveOnly">先儲存</button><button class="btn" id="toPatient">交給病人填寫 →</button></span></div>';
+  h += removePanel(r);
   return h;
 }
 
@@ -309,6 +324,7 @@ function viewPatient() {
   if (alertMsg) h += '<div class="err">' + esc(alertMsg) + '</div>';
   sv.patient.forEach(function (sec) { h += sectionHtml(sec, r, true); });
   h += '<button class="btn block" id="submit">送出問卷</button>';
+  h += '<div style="text-align:center"><button class="btn hold" id="holdHome" style="margin-top:36px"><i></i><em>護理人員：長按此處返回</em></button></div>';
   return h;
 }
 
@@ -330,6 +346,7 @@ function viewLeave() {
   if (ff.follow.length) h += sectionHtml({ title: '追蹤資料（必填）', hint: '這份問卷需要補填以上資料，供後續品質追蹤使用。', fields: ff.follow.map(function (f) { return Object.assign({ wide: true }, f); }) }, r, false);
   if (ff.recheck.length) h += sectionHtml({ title: '資料確認', fields: ff.recheck }, r, false);
   h += '<div class="actions"><button class="btn ghost" id="back">稍後再完成</button><button class="btn" id="finish">完成並存檔</button></div>';
+  h += removePanel(r);
   return h;
 }
 
@@ -456,15 +473,25 @@ function bind() {
     cur.follow = cur.flags.length ? '條件' : (Math.random() < ((sv.follow && sv.follow.sample) || 0) ? '抽樣' : '');
     persist(); go('thanks', cur);
   });
-  var hold = $('#hold');
-  if (hold) {
-    var t = null;
-    var start = function (e) { e.preventDefault(); hold.classList.add('go'); t = setTimeout(function () { go('leave', cur); }, 1200); };
-    var stop = function () { hold.classList.remove('go'); clearTimeout(t); };
-    hold.addEventListener('touchstart', start, { passive: false }); hold.addEventListener('mousedown', start);
-    ['touchend', 'touchcancel', 'mouseup', 'mouseleave'].forEach(function (ev) { hold.addEventListener(ev, stop); });
-    hold.addEventListener('contextmenu', function (e) { e.preventDefault(); });
-  }
+  bindHold($('#hold'), function () { go('leave', cur); });
+  bindHold($('#holdHome'), function () { readInputs(); persist(); go('home'); });
+  on('remAsk', function () { readInputs(); persist(); removing = true; render(); var c = $('#remNo'); if (c) c.scrollIntoView({ block: 'center' }); });
+  on('remNo', function () { removing = false; voidReason = ''; render(); });
+  on('delYes', function () {
+    if (cur.status !== 'nurse') return;
+    var id = cur.id; records = records.filter(function (r) { return r.id !== id; }); save(records); go('home');
+  });
+  var vp = $('#voidPick');
+  if (vp) vp.addEventListener('click', function (e) { var b = e.target.closest('button'); if (!b) return; voidReason = b.dataset.v; vp.querySelectorAll('button').forEach(function (x) { x.classList.toggle('on', x === b); }); });
+  on('voidYes', function () {
+    if (!voidReason) { alertMsg = '請選擇作廢原因'; var keep = voidReason; render(); voidReason = keep; window.scrollTo(0, 0); return; }
+    var note = $('#voidNote').value.trim(), why = voidReason + (note ? '：' + note : '');
+    if (cur.status !== 'leave') { cur.flags = []; cur.follow = ''; }        // 病人沒送出：沒有可判斷的答案
+    else if ((cur.flags || []).length) cur.flags = cur.flags.concat(['已作廢（' + why + '）']); // 病人已送出且符合追蹤條件：仍會通知主管，並註明已作廢
+    cur.void = '作廢'; cur.voidReason = why; cur.voidAt = stamp();
+    if (!cur.site) cur.site = getSite();
+    cur.status = 'done'; persist(); go('home'); sync();
+  });
   on('finish', function () {
     readInputs();
     var sv = surveyOf(cur), ff = finishFields(sv, cur);
@@ -475,6 +502,15 @@ function bind() {
     cur.status = 'done'; persist(); go('home'); sync();
   });
   if (view === 'home') updateSyncUI();
+}
+function bindHold(hold, fn) { // 長按 1.2 秒才觸發，避免病人誤觸
+  if (!hold) return;
+  var t = null;
+  var start = function (e) { e.preventDefault(); hold.classList.add('go'); t = setTimeout(fn, 1200); };
+  var stop = function () { hold.classList.remove('go'); clearTimeout(t); };
+  hold.addEventListener('touchstart', start, { passive: false }); hold.addEventListener('mousedown', start);
+  ['touchend', 'touchcancel', 'mouseup', 'mouseleave'].forEach(function (ev) { hold.addEventListener(ev, stop); });
+  hold.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 }
 function newRecord(sv) {
   var r = { id: nextId(sv), survey: sv.id, date: today(), device: getDevice(), site: getSite(), status: 'nurse', bed: '', submittedAt: '', uploaded: false, v: VERSION };
@@ -489,7 +525,7 @@ function columns(sv, forCsv) {
   var cols = [{ k: 'id', h: '系統編號' }, { k: 'date', h: '日期' }, { k: 'device', h: '平板' }, { k: 'site', h: '院區' }];
   allFields(sv).forEach(function (f) { cols.push({ k: f.k, h: f.col || f.label, n: f.num ? 1 : 0 }); });
   (sv.derived || []).forEach(function (d) { cols.push({ k: d.k, h: d.col, n: d.num ? 1 : 0 }); });
-  cols.push({ k: 'submittedAt', h: '病人送出時間' }, { k: 'fillSeconds', h: '填寫秒數', n: 1 }, { k: 'v', h: '版本' });
+  cols.push({ k: 'submittedAt', h: '病人送出時間' }, { k: 'fillSeconds', h: '填寫秒數', n: 1 }, { k: 'v', h: '版本' }, { k: 'void', h: '作廢' }, { k: 'voidReason', h: '作廢原因' });
   if (!forCsv) { // 追蹤相關欄位只上傳，不出現在平板匯出的檔案
     cols.push({ k: 'follow', h: '追蹤' }, { k: 'flags', h: '追蹤項目' });
     followFields(sv).forEach(function (f) { cols.push({ k: f.k, h: f.col || f.label }); });
