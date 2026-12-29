@@ -5,8 +5,9 @@
  *   staff   護理人員先填的區塊        patient 病人／家屬填的區塊      finish 病人填完後護理人員再填的欄位
  *   flags   追蹤條件（符合任一條，護理人員就要補填 follow.fields；同時通知主管）
  *   follow  sample = 另外隨機抽樣補填的比例（0–1），讓「要補填」不等於「有問題」
- * 欄位 type：seg 單選、number、text、textarea、time、likert（1–5 分）、multi（複選）、scale（0–10）
+ * 欄位 type：seg 單選、number、text、textarea、time、likert（1–5 分）、multi（複選）、scale（0–10，可加 anchors 兩端說明）
  * 欄位屬性：k 鍵名、label 畫面文字、col Sheet 欄名、req 必填、num 數字欄、recheck 完成前再確認一次、
+ *           choices 常用值下拉選單（固定清單）、choicesBy 依另一欄切換的下拉選單（旁邊仍可手動輸入）、
  *           now 預設帶入現在時間、na 「不適用」按鈕文字、exclusive 與其他選項互斥的選項、reqUnless 另一欄有填就不必填
  */
 // 院區清單：每台平板在「設定」選一次，之後每份問卷自動帶入「院區」欄
@@ -28,11 +29,14 @@ window.SURVEYS = [
         { k: 'weight', type: 'number', label: '體重（公斤）', col: '體重(kg)', req: true, num: true }
       ] },
       { title: '藥物劑量', hint: '劑量可以先空著，病人離開前回來補填。', fields: [
-        { k: 'propofol', type: 'number', label: 'Propofol（mg）', col: 'Propofol(mg)', num: true, recheck: true },
+        { k: 'propofol', type: 'number', label: 'Propofol（mg）', col: 'Propofol(mg)', num: true, recheck: true,
+          choices: [10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200, 210, 220, 230, 240, 250, 260, 270, 280, 290, 300] },
         { k: 'sedDrug', type: 'seg', label: '鎮靜藥物', col: '鎮靜藥物', options: ['Byfavo', 'Dormicum', '未使用'], recheck: true },
-        { k: 'sedDose', type: 'number', label: '鎮靜藥物劑量（mg）', col: '鎮靜劑量(mg)', num: true, recheck: true },
+        { k: 'sedDose', type: 'number', label: '鎮靜藥物劑量（mg）', col: '鎮靜劑量(mg)', num: true, recheck: true,
+          choicesBy: { k: 'sedDrug', empty: '請先選鎮靜藥物', map: { Byfavo: [2.5, 5, 7.5, 10, 12.5, 15, 17.5, 20], Dormicum: [0.5, 1, 1.5, 2, 2.5] } } },
         { k: 'opDrug', type: 'seg', label: '止痛藥物', col: '止痛藥物', options: ['Remifentanil', 'Fentanyl', '未使用'], recheck: true },
-        { k: 'opDose', type: 'number', label: '止痛藥物劑量（mcg）', col: '止痛劑量(mcg)', num: true, recheck: true }
+        { k: 'opDose', type: 'number', label: '止痛藥物劑量（mcg）', col: '止痛劑量(mcg)', num: true, recheck: true,
+          choicesBy: { k: 'opDrug', empty: '請先選止痛藥物', map: { Fentanyl: [50, 75, 100, 125, 150], Remifentanil: [20, 30, 40, 50, 60, 80, 100] } } }
       ] }
     ],
     patient: [
@@ -47,6 +51,10 @@ window.SURVEYS = [
         { k: 'q5', type: 'likert', label: '醒來後舒適程度', col: '醒來舒適', req: true, num: true },
         { k: 'q6', type: 'likert', label: '隱私保護程度', col: '隱私保護', req: true, num: true },
         { k: 'q7', type: 'likert', label: '與之前腸胃鏡經驗相比，滿意程度', col: '與之前相比', req: true, num: true, na: '這是第一次做腸胃鏡', naValue: '第一次' }
+      ] },
+      { title: '推薦意願', fields: [
+        { k: 'nps', type: 'scale', label: '您是否願意推薦親友來本院做麻醉腸胃鏡？（0 到 10 分）', col: '推薦親友', req: true, num: true,
+          anchors: ['0 分＝完全不會推薦', '10 分＝非常願意推薦'] }
       ] },
       { title: '檢查結束後是否有任何不適？（可複選）', fields: [
         { k: 'discomfort', type: 'multi', label: '', col: '不適', req: true, reqUnless: 'discomfortOther', exclusive: '沒有不適',
