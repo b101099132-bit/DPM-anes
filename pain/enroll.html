@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>術後疼痛追蹤｜建檔</title>
+<style>
+  body { font-family: "Microsoft JhengHei", system-ui, sans-serif; background: #f0f4f8; margin: 0; padding: 14px; color: #223; }
+  .wrap { max-width: 560px; margin: 0 auto; }
+  h1 { font-size: 1.2rem; color: #1a3c5e; margin: 6px 0 12px; }
+  .card { background: #fff; border-radius: 10px; box-shadow: 0 1px 6px rgba(0,0,0,.06); padding: 14px 16px; margin-bottom: 12px; }
+  label { display: block; font-size: .9rem; color: #456; margin: 12px 0 4px; }
+  label b { color: #c0392b; }
+  input, select { font: inherit; font-size: 1.05rem; padding: 9px 10px; border: 1px solid #bcd; border-radius: 8px; width: 100%; box-sizing: border-box; background: #fff; }
+  .row { display: flex; gap: 10px; } .row > div { flex: 1; min-width: 0; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid #bcd; border-radius: 18px; padding: 7px 13px; font-size: .95rem; background: #fff; cursor: pointer; user-select: none; }
+  .chip.on { background: #1a5e9e; color: #fff; border-color: #1a5e9e; }
+  button.main { font: inherit; font-size: 1.05rem; padding: 12px; border: 0; border-radius: 8px; background: #1a5e9e; color: #fff; width: 100%; margin-top: 16px; cursor: pointer; }
+  button.main:disabled { background: #9ab; }
+  .msg { margin-top: 12px; padding: 10px 12px; border-radius: 8px; font-size: .95rem; display: none; }
+  .msg.ok { display: block; background: #eef8ee; border: 1px solid #bfe0bf; } .msg.bad { display: block; background: #fdecea; border: 1px solid #f5c6c1; color: #8a2a1f; }
+  .hint { font-size: .8rem; color: #789; margin-top: 3px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>術後疼痛追蹤｜建檔</h1>
+  <div class="card" id="gate" style="display:none">請用建檔 QR code 開啟本頁。QR code 請向李醫師索取。</div>
+  <div class="card" id="form" style="display:none">
+    <div class="row">
+      <div><label>病歷號 <b>*</b></label><input id="mrn" inputmode="numeric" maxlength="7" autocomplete="off"></div>
+      <div><label>床號 <b>*</b>（安康加 H）</label><input id="bed" placeholder="820、H812-1" autocomplete="off" autocapitalize="characters"></div>
+    </div>
+    <div class="row">
+      <div><label>手術日</label><input id="surgDate" type="date"></div>
+      <div><label>麻醉醫師</label><select id="doctor"></select></div>
+    </div>
+    <label>術式</label><input id="surgery" placeholder="例：TKR、肩關節鏡" autocomplete="off">
+    <label>阻斷種類 <b>*</b>（可複選）</label><div class="chips" id="blocks"></div>
+    <input id="blockOther" placeholder="其他阻斷（選填）" style="margin-top:8px" autocomplete="off">
+    <label>阻斷完成時間 <b>*</b></label><input id="blockTime" type="datetime-local">
+    <div class="hint">打完阻斷的時間，請盡量準確到分鐘；之後的疼痛紀錄都以這個時間起算。</div>
+    <label>建檔者</label><input id="by" placeholder="您的名字" autocomplete="off">
+    <button class="main" id="go" onclick="save()">建檔</button>
+    <div class="msg" id="msg"></div>
+  </div>
+</div>
+<script src="config.js?v=1"></script>
+<script src="api.js?v=1"></script>
+<script>
+var DOCTORS = ['', '李易軒', '鄒美勇', '許富凱', '楊宗樺', '王又纖', '江承', '謝宇穠', '江庭昀', '王奕晴'];
+var KEY = '', $ = function (id) { return document.getElementById(id); };
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function nowLocal() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+(function init() {
+  var m = /[#&]k=([^&]+)/.exec(location.hash);
+  try { if (m) { localStorage.setItem('pain_staff_key', decodeURIComponent(m[1])); history.replaceState(null, '', location.pathname); } KEY = localStorage.getItem('pain_staff_key') || ''; } catch (e) { KEY = m ? decodeURIComponent(m[1]) : ''; }
+  if (!KEY) { $('gate').style.display = ''; return; }
+  pnJsonp({ action: 'auth', k: KEY }).then(function (r) {
+    if (!r || !r.ok) { try { localStorage.removeItem('pain_staff_key'); } catch (e) {} $('gate').style.display = ''; $('gate').textContent = '建檔金鑰已失效，請重新掃描最新的建檔 QR code。'; return; }
+    $('doctor').innerHTML = DOCTORS.map(function (d) { return '<option>' + d + '</option>'; }).join('');
+    $('blocks').innerHTML = r.blocks.filter(function (b) { return b !== '其他'; }).map(function (b) { return '<span class="chip" onclick="this.classList.toggle(\'on\')">' + pnEsc(b) + '</span>'; }).join('');
+    try { $('by').value = localStorage.getItem('pain_by') || ''; } catch (e) {}
+    reset(); $('form').style.display = '';
+  }).catch(function () { $('gate').style.display = ''; $('gate').textContent = '連線失敗，請確認網路後重新整理。'; });
+})();
+function reset() {
+  ['mrn', 'bed', 'surgery', 'blockOther'].forEach(function (id) { $(id).value = ''; });
+  $('doctor').value = ''; $('surgDate').value = nowLocal().slice(0, 10); $('blockTime').value = nowLocal();
+  Array.prototype.forEach.call(document.querySelectorAll('.chip.on'), function (c) { c.classList.remove('on'); });
+}
+function show(ok, html) { var m = $('msg'); m.className = 'msg ' + (ok ? 'ok' : 'bad'); m.innerHTML = html; }
+function save() {
+  var blocks = Array.prototype.map.call(document.querySelectorAll('.chip.on'), function (c) { return c.textContent; });
+  if ($('blockOther').value.trim()) blocks.push($('blockOther').value.trim());
+  var d = { mrn: $('mrn').value.trim(), bed: $('bed').value.trim().toUpperCase(), surgDate: $('surgDate').value, doctor: $('doctor').value, surgery: $('surgery').value.trim(),
+    block: blocks.join('+'), blockTime: $('blockTime').value.replace('T', ' '), by: $('by').value.trim(), source: '建檔頁' };
+  if (!/^\d{6,7}$/.test(d.mrn)) return show(false, '病歷號請填 6–7 位數字');
+  if (!/^[A-Z]?\d{3}(-\d{1,2})?$/.test(d.bed)) return show(false, '床號格式不對（例：820、812-1）');
+  if (!blocks.length) return show(false, '請選阻斷種類');
+  if (!d.blockTime) return show(false, '請填阻斷完成時間');
+  try { localStorage.setItem('pain_by', d.by); } catch (e) {}
+  $('go').disabled = true; $('go').textContent = '建檔中…'; show(true, '送出中…');
+  pnPost('enroll', KEY, d).then(function (r) {
+    $('go').disabled = false; $('go').textContent = '建檔';
+    if (!r || !r.ok) return show(false, pnEsc((r && r.error) || '建檔失敗'));
+    show(true, '✓ 已' + pnEsc(r.how) + '：床號 <b>' + pnEsc(d.bed) + '</b>（' + pnEsc(d.block) + '）<br>之後在群組以「' + pnEsc(d.bed) + '」開頭回報即可。');
+    reset();
+  }).catch(function () { $('go').disabled = false; $('go').textContent = '建檔'; show(false, '連線失敗，請再按一次（重複建檔不會產生兩筆）。'); });
+}
+</script>
+</body>
+</html>
