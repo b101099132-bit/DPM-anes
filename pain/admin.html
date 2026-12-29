@@ -42,7 +42,7 @@
     <div class="card" id="qrCard">
       <h2>建檔 QR code（給同仁手機或平板）</h2>
       <div class="note">掃過一次，手機就會記住金鑰，之後直接開建檔頁即可。QR code 含建檔金鑰，請只給訪視同仁；它只能建檔，看不到病歷號與任何紀錄。</div>
-      <div class="qr"><div id="qr"></div><div><b>術後疼痛追蹤 建檔</b><br><span class="muted">新病人：掃描 → 填病歷號、床號、阻斷種類、阻斷完成時間</span><div class="bar" style="margin-top:8px"><button class="ghost" onclick="printQr()">列印 QR code</button> <button class="ghost" onclick="downloadQr()">下載圖檔（PNG）</button> <button class="ghost" onclick="copyUrl()">複製建檔網址</button></div></div></div>
+      <div class="qr"><div id="qr"></div><div><b>術後疼痛追蹤 建檔</b><br><span class="muted">新病人：掃描 → 填病歷號、床號、阻斷種類、阻斷完成時間</span><div class="muted" style="margin-top:6px">平板訪視頁（同一台平板先掃過這個 QR code 才能用）：<code id="visitUrl"></code></div><div class="bar" style="margin-top:8px"><button class="ghost" onclick="printQr()">列印 QR code</button> <button class="ghost" onclick="downloadQr()">下載圖檔（PNG）</button> <button class="ghost" onclick="copyUrl()">複製建檔網址</button></div></div></div>
     </div>
 
     <div class="card">
@@ -74,8 +74,8 @@
     </div>
   </div>
 </div>
-<script src="config.js?v=1"></script>
-<script src="api.js?v=1"></script>
+<script src="config.js?v=2"></script>
+<script src="api.js?v=2"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
 <script>
 var KEY = '', D = null, CUR = '';
@@ -103,6 +103,7 @@ function load(msg) {
 }
 function drawQr() {
   var url = enrollUrl();
+  $('visitUrl').textContent = location.href.replace(/[#?].*$/, '').replace(/[^\/]*$/, '') + 'visit.html';
   try { var q = qrcode(0, 'M'); q.addData(url); q.make(); $('qr').innerHTML = q.createSvgTag(4, 0); } catch (e) { $('qr').innerHTML = '<span class="err">QR 產生失敗</span>'; }
 }
 function enrollUrl() { return location.href.replace(/[#?].*$/, '').replace(/[^\/]*$/, '') + 'enroll.html#k=' + encodeURIComponent(D.staffKey); }
@@ -174,16 +175,26 @@ function showCase(id) {
       : '<input id="df' + i + '" value="' + esc(c[f[1]]) + '">') + '</div>';
   }).join('');
   var ev = [];
-  D.pain.forEach(function (x) { if (x[1] === id) ev.push({ id: x[0], t: x[2], ts: x[3], kind: '疼痛', main: (x[5] ? x[5] + '–' : '') + x[4] + ' 分' + (x[6] === '活動' ? '（活動）' : ''), hi: +x[4] >= 7, src: x[7], by: x[8], text: x[10] }); });
+  D.pain.forEach(function (x) { if (x[1] === id) ev.push({ id: x[0], t: x[2], ts: x[3], kind: '疼痛', main: (x[5] ? x[5] + '–' : '') + x[4] + ' 分' + (x[6] && x[6] !== '休息' ? '（' + x[6] + '）' : ''), hi: +x[4] >= 7, src: x[7], by: x[8], text: x[10] }); });
   D.meds.forEach(function (x) { if (x[1] === id) ev.push({ id: x[0], t: x[2], ts: x[3], kind: '止痛藥', main: x[4] + (x[5] !== '' ? '（當下 ' + x[5] + ' 分）' : ''), src: x[6], by: x[7], text: x[9] }); });
   D.notes.forEach(function (x) { if (x[1] === id) { var parts = []; ['噁心嘔吐', '麻', '肌力', '活動', '尿管', '進食', '痛醒', '出院', '不在'].forEach(function (k, j) { if (x[3 + j]) parts.push(k + '：' + x[3 + j]); });
     ev.push({ id: x[0], t: x[2], ts: '訊息時間', kind: '訪視', main: parts.join('\n'), src: x[12], by: x[13], text: x[15] }); } });
+  (D.d1 || []).forEach(function (x) { if (x[1] === id) ev.push({ id: x[0], t: x[2], ts: '訪視時間', kind: 'D1 問卷', main: d1Text(x), src: '平板－病人', by: x[3] + '／訪視 ' + x[27], text: x[19] ? '留言：' + x[19] : '' }); });
   ev.sort(function (a, b) { return a.t < b.t ? -1 : a.t > b.t ? 1 : 0; });
   $('dTable').innerHTML = '<tr><th>時間</th><th class="num">阻斷後 (h)</th><th>類型</th><th>內容</th><th>原文</th><th>來源</th><th></th></tr>' + (ev.length ? ev.map(function (e) {
     return '<tr><td class="nw">' + esc(e.t) + (e.ts !== '訊息時間' ? '<br><span class="muted">' + esc(e.ts) + '</span>' : '') + '</td><td class="num">' + hrs(e.t, c[C.tb]) + '</td><td class="nw">' + e.kind + '</td><td class="raw' + (e.hi ? ' hi' : '') + '">' + esc(e.main) +
       '</td><td class="raw">' + esc(e.text) + '</td><td class="nw">' + esc(e.src) + '<br><span class="muted">' + esc(e.by) + '</span></td><td><button class="small ghost" onclick="voidRec(\'' + esc(e.id) + '\')">作廢</button></td></tr>';
   }).join('') : '<tr><td colspan="7" class="muted">尚無紀錄</td></tr>');
   $('detail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+var D1_COLS = ['A1', 'A2', 'A3', 'B1', 'B2', 'B3', 'C1', 'C1a', 'C1b', 'C2', 'C3', 'C4', 'D1', 'D2', 'E1', 'E2', 'F1', 'F2', 'F3', 'F3t', 'F4', 'F4t', 'F5'];
+var D1_PICK = { C1: { no: '沒有', yes: '有' }, C4: { 1: '活動自如', 2: '已下床', 3: '坐床緣', 4: '臥床' }, F1: { 1: '沒有', 2: '有', 3: '不記得' }, F3: { 1: '已退', 2: '還沒完全退', 3: '不記得' },
+  F4: { 1: '沒有', 2: '有', 3: '不記得' }, F5: { 1: '按時吃', 2: '痛了才吃', 3: '兩種都有', 4: '沒有吃' } };
+function d1Text(x) {   // 題號＝答案；多數題 1 最好、5 最差（C1b 相反：5 最好）
+  var g = function (k) { var v = x[4 + D1_COLS.indexOf(k)]; return v === '' ? '' : (D1_PICK[k] ? (D1_PICK[k][v] || v) : v); };
+  var line = function (title, ks) { var p = ks.filter(function (k) { return g(k) !== ''; }).map(function (k) { return k + '=' + g(k); }); return p.length ? title + '：' + p.join('　') : ''; };
+  return [line('術前', ['A1', 'A2', 'A3']), line('甦醒', ['B1', 'B2', 'B3']), line('功能', ['C1', 'C1a', 'C1b', 'C2', 'C3', 'C4']), line('疼痛', ['D1', 'D2']), line('整體', ['E1']),
+    line('昨晚', ['F1', 'F2', 'F3', 'F3t', 'F4', 'F4t', 'F5'])].filter(Boolean).join('\n');
 }
 function saveCase() {
   var d = { id: CUR }; FIELDS.forEach(function (f, i) { d[f[0]] = $('df' + i).value; });

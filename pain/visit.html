@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>術後訪視｜術後疼痛追蹤</title>
+<style>
+  body { font-family: "Microsoft JhengHei", system-ui, sans-serif; background: #f0f4f8; margin: 0; padding: 14px; color: #223; font-size: 17px; }
+  .wrap { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 1.25rem; color: #1a3c5e; margin: 6px 0 12px; }
+  .card { background: #fff; border-radius: 12px; box-shadow: 0 1px 6px rgba(0,0,0,.06); padding: 16px 18px; margin-bottom: 14px; }
+  .card h2 { font-size: 1.1rem; color: #1a5e9e; margin: 0 0 4px; }
+  .sub { color: #678; font-size: .88rem; margin-bottom: 10px; line-height: 1.6; }
+  .muted { color: #89a; font-size: .85rem; } .err { color: #c0392b; }
+  label.f { display: block; font-size: .9rem; color: #456; margin: 12px 0 4px; }
+  input[type=text], input[type=time], input[type=datetime-local], textarea, select { font: inherit; padding: 9px 10px; border: 1px solid #bcd; border-radius: 8px; width: 100%; box-sizing: border-box; background: #fff; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; } .row > div { flex: 1; min-width: 150px; }
+  button { font: inherit; border: 0; border-radius: 10px; padding: 12px 16px; background: #1a5e9e; color: #fff; cursor: pointer; }
+  button.ghost { background: #eef4fa; color: #1a5e9e; } button.wide { width: 100%; margin-top: 12px; } button:disabled { background: #9ab; }
+  .case { display: flex; align-items: center; gap: 10px; padding: 12px 10px; border-bottom: 1px solid #e6edf3; cursor: pointer; }
+  .case:hover { background: #f5f9fd; } .case b { font-size: 1.15rem; min-width: 84px; }
+  .tag { font-size: .75rem; padding: 2px 8px; border-radius: 10px; background: #eef4fa; color: #1a5e9e; white-space: nowrap; } .tag.w { background: #fff1e0; color: #a65c00; } .tag.g { background: #e8f5e9; color: #2e7d32; }
+  .q { padding: 14px 0; border-bottom: 1px solid #edf2f7; } .q:last-child { border-bottom: 0; }
+  .q.miss { background: #fff5f4; margin: 0 -10px; padding: 14px 10px; border-radius: 8px; }
+  .qt { font-weight: bold; line-height: 1.5; margin-bottom: 4px; } .qt span { color: #1a5e9e; margin-right: 4px; } .qt i { color: #c0392b; font-style: normal; }
+  .hint { color: #789; font-size: .85rem; margin-bottom: 6px; }
+  .opts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .o { flex: 1; min-width: 56px; text-align: center; border: 1px solid #bcd; border-radius: 10px; padding: 9px 4px; cursor: pointer; user-select: none; background: #fff; line-height: 1.3; }
+  .o small { display: block; font-size: .78rem; color: #567; } .o.on { background: #1a5e9e; border-color: #1a5e9e; color: #fff; } .o.on small { color: #dde9f5; }
+  .opts.col { flex-direction: column; } .opts.col .o { text-align: left; padding: 11px 12px; }
+  .opts.nrs .o { min-width: 40px; padding: 11px 0; }
+  .note { background: #f7fafc; border-radius: 8px; padding: 8px 10px; font-size: .84rem; color: #567; line-height: 1.6; margin: 6px 0; }
+  .bar { position: sticky; top: 0; background: #1a3c5e; color: #fff; padding: 8px 12px; border-radius: 10px; margin-bottom: 12px; font-size: .9rem; z-index: 5; }
+  .thanks { text-align: center; padding: 40px 10px; line-height: 1.8; } .thanks .big { font-size: 1.5rem; color: #2e7d32; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- 同仁：個案清單 -->
+  <div id="vList" style="display:none">
+    <h1>術後訪視 <span class="muted" id="netState"></span></h1>
+    <div class="card" id="queueCard" style="display:none"></div>
+    <div class="card">
+      <div class="row" style="align-items:center"><div><h2>選擇病人</h2><div class="sub" id="listInfo"></div></div>
+        <div style="flex:0 0 auto"><button class="ghost" onclick="loadCases(true)">重新整理</button></div></div>
+      <div id="cases"></div>
+      <div class="muted" style="margin-top:10px">找不到病人？請先用建檔頁建檔（床號、阻斷種類、阻斷完成時間）。</div>
+    </div>
+    <div class="card"><label class="f" style="margin-top:0">訪視者（會記住）</label><input type="text" id="by" placeholder="您的名字" autocomplete="off"></div>
+  </div>
+
+  <!-- 同仁：觀察 -->
+  <div id="vStaff" style="display:none">
+    <h1 id="staffTitle"></h1>
+    <div class="card">
+      <h2>同仁觀察</h2><div class="sub">都可以不填。疼痛分數由病人在問卷裡回答，這裡不用問。</div>
+      <label class="f">患肢肌力</label><div class="opts" data-k="肌力" data-free="1"></div>
+      <label class="f">麻感</label><div class="opts" data-k="麻" data-free="1"></div>
+      <label class="f">活動</label><div class="opts" data-k="活動" data-free="1"></div>
+      <label class="f">訪視前有沒有額外給止痛藥（定時藥以外）</label>
+      <div class="row"><div><input type="text" id="drug" placeholder="藥名，例：Dynastat；沒有就留空" autocomplete="off"></div><div><input type="datetime-local" id="drugTime"></div></div>
+      <label class="f">備註</label><textarea id="note" rows="2" placeholder="其他觀察"></textarea>
+      <button class="wide" onclick="toPatient()">交給病人填寫問卷 →</button>
+      <button class="wide ghost" onclick="finish(null)">病人無法填寫，只存同仁觀察</button>
+      <button class="wide ghost" onclick="show('vList')">← 回病人清單（不儲存）</button>
+    </div>
+  </div>
+
+  <!-- 病人：D1 問卷 -->
+  <div id="vPatient" style="display:none">
+    <div class="bar" id="prog"></div>
+    <div class="card"><h2 id="pTitle"></h2><div class="sub" id="pIntro"></div><div class="muted" id="pFoot"></div>
+      <div class="q" id="q_filler"><div class="qt">填寫人 <i>*</i></div><div class="opts" id="o_filler"></div></div></div>
+    <div id="secs"></div>
+    <div class="card"><div class="err" id="pErr"></div><button class="wide" onclick="submitPatient()">送出問卷</button></div>
+  </div>
+
+  <!-- 病人：感謝 -->
+  <div id="vThanks" style="display:none">
+    <div class="card thanks"><div class="big">✓ 感謝您的回饋</div><div id="thanksText"></div>
+      <div class="muted" style="margin-top:26px">請把平板交還給護理人員</div>
+      <button class="ghost" style="margin-top:14px" onclick="backToList()">護理人員：回病人清單</button></div>
+  </div>
+
+  <div class="card" id="gate" style="display:none"></div>
+</div>
+<script src="config.js?v=2"></script>
+<script src="api.js?v=2"></script>
+<script src="d1.js?v=1"></script>
+<script>
+var KEY = '', CASES = [], CUR = null, ANS = {}, STAFF = {};
+var $ = function (id) { return document.getElementById(id); }, esc = pnEsc;
+var STAFF_OPTS = { '肌力': ['正常', '稍弱', '明顯無力'], '麻': ['已退', '還有一點麻', '仍完全麻'], '活動': ['已下床', '坐床緣', '臥床'] };
+function ls(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) { return null; } }
+function show(id) { ['vList', 'vStaff', 'vPatient', 'vThanks', 'gate'].forEach(function (x) { $(x).style.display = x === id ? '' : 'none'; }); window.scrollTo(0, 0); }
+function pad(n) { return (n < 10 ? '0' : '') + n; }
+function nowStr() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+
+(function init() {
+  var m = /[#&]k=([^&]+)/.exec(location.hash);
+  if (m) { ls('pain_staff_key', decodeURIComponent(m[1])); try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+  KEY = ls('pain_staff_key') || (m ? decodeURIComponent(m[1]) : '');
+  if (!KEY) { $('gate').textContent = '請先用建檔 QR code 開啟一次建檔頁（同一台平板、同一個瀏覽器），再回到本頁。'; show('gate'); return; }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(function () {});
+  $('by').value = ls('pain_by') || '';
+  $('by').addEventListener('change', function () { ls('pain_by', $('by').value.trim()); });
+  window.addEventListener('online', function () { flush(); loadCases(false); });
+  window.addEventListener('offline', netState);
+  CASES = JSON.parse(ls('pain_cases') || '[]');
+  renderCases(ls('pain_cases_at') || ''); show('vList'); netState(); renderQueue();
+  loadCases(false); flush();
+})();
+function netState() { $('netState').textContent = navigator.onLine ? '' : '（離線中：可以照常填寫，連上網路後自動上傳）'; }
+
+/* ---------- 個案清單 ---------- */
+function loadCases(manual) {
+  if (manual) $('listInfo').textContent = '讀取中…';
+  pnJsonp({ action: 'cases', k: KEY }).then(function (r) {
+    if (!r || !r.ok) { if (r && r.error === '金鑰錯誤') { $('gate').textContent = '建檔金鑰已失效，請重新掃描最新的建檔 QR code。'; show('gate'); } return; }
+    CASES = r.cases; ls('pain_cases', JSON.stringify(CASES)); ls('pain_cases_at', r.now); renderCases(r.now);
+  }).catch(function () { renderCases(ls('pain_cases_at') || '', true); });
+}
+function renderCases(at, offline) {
+  $('listInfo').textContent = (offline ? '連不上網路，顯示上次的清單' : '追蹤中的病人') + (at ? '（' + at + ' 更新）' : '');
+  var q = queue().map(function (x) { return x.caseId; });
+  $('cases').innerHTML = CASES.length ? CASES.slice().sort(function (a, b) { return a.bed < b.bed ? -1 : 1; }).map(function (c) {
+    return '<div class="case" onclick="pick(\'' + esc(c.id) + '\')"><b>' + esc(c.bed) + '</b><span>' + esc(c.block || '阻斷未填') + '</span><span class="muted">' + esc(c.sdate || '') + '</span>' +
+      (c.st === '待補' ? '<span class="tag w">尚未建檔</span>' : '') + (c.d1 ? '<span class="tag g">問卷已填 ' + esc(c.d1.slice(5)) + '</span>' : '') + (q.indexOf(c.id) >= 0 ? '<span class="tag w">待上傳</span>' : '') + '</div>';
+  }).join('') : '<div class="muted">目前沒有追蹤中的病人。</div>';
+}
+function pick(id) {
+  CUR = CASES.filter(function (c) { return c.id === id; })[0]; if (!CUR) return;
+  if (CUR.d1 && !confirm(CUR.bed + ' 已在 ' + CUR.d1 + ' 填過問卷，要再填一次嗎？')) return;
+  STAFF = {}; ANS = {};
+  $('staffTitle').textContent = CUR.bed + '　' + (CUR.block || '') + (CUR.tb ? '　阻斷完成 ' + CUR.tb.slice(5) : '');
+  ['drug', 'drugTime', 'note'].forEach(function (k) { $(k).value = ''; });
+  Array.prototype.forEach.call(document.querySelectorAll('#vStaff .opts'), function (box) {
+    var k = box.getAttribute('data-k');
+    box.innerHTML = STAFF_OPTS[k].map(function (o) { return '<div class="o" onclick="pickStaff(this,\'' + k + '\')">' + esc(o) + '</div>'; }).join('');
+  });
+  show('vStaff');
+}
+function pickStaff(el, k) {
+  var on = el.classList.contains('on');
+  Array.prototype.forEach.call(el.parentNode.children, function (x) { x.classList.remove('on'); });
+  if (on) delete STAFF[k]; else { el.classList.add('on'); STAFF[k] = el.textContent; }
+}
+
+/* ---------- 病人問卷 ---------- */
+function items() { var a = []; D1_SURVEY.sections.forEach(function (s) { s.items.forEach(function (i) { a.push(i); }); }); return a; }
+function visible(it) { return !it.show || ANS[it.show[0]] === it.show[1]; }
+function required() { return ['filler'].concat(items().filter(function (i) { return !i.opt && visible(i); }).map(function (i) { return i.code; })); }
+function toPatient() {
+  if (!confirm('接下來請把平板交給病人或家屬填寫。')) return;
+  ANS = {};
+  $('pTitle').textContent = D1_SURVEY.title + '｜' + D1_SURVEY.sub; $('pIntro').textContent = D1_SURVEY.intro; $('pFoot').textContent = D1_SURVEY.foot;
+  $('o_filler').innerHTML = opt('filler', 'self', '病患本人') + opt('filler', 'family', '家屬／親友代填');
+  $('secs').innerHTML = D1_SURVEY.sections.map(function (s) {
+    return '<div class="card"><h2>' + esc(s.title) + '</h2><div class="sub">' + esc(s.sub || '') + '</div>' + (s.note ? '<div class="note">' + esc(s.note) + '</div>' : '') + s.items.map(qHtml).join('') + '</div>';
+  }).join('');
+  $('pErr').textContent = ''; refresh(); show('vPatient');
+}
+function opt(code, val, main, small) { return '<div class="o" data-c="' + code + '" data-v="' + val + '" onclick="choose(this)">' + esc(main) + (small ? '<small>' + esc(small) + '</small>' : '') + '</div>'; }
+function qHtml(it) {
+  var h = '<div class="q" id="q_' + it.code + '"><div class="qt"><span>' + it.code + '.</span>' + esc(it.q) + (it.opt ? '' : ' <i>*</i>') + '</div>' + (it.hint ? '<div class="hint">' + esc(it.hint) + '</div>' : '');
+  if (it.type === 'likert') h += '<div class="opts">' + it.labels.map(function (l, i) { return opt(it.code, String(i + 1), String(i + 1), l); }).join('') + (it.na ? opt(it.code, it.na[0], '—', it.na[1]) : '') + '</div>';
+  else if (it.type === 'ladder') h += '<div class="opts col">' + it.labels.map(function (l, i) { return opt(it.code, String(i + 1), (i + 1) + '　' + l); }).join('') + '</div>';
+  else if (it.type === 'yn') h += '<div class="opts">' + opt(it.code, 'no', '沒有') + opt(it.code, 'yes', '有') + '</div>';
+  else if (it.type === 'pick') h += '<div class="opts">' + it.opts.map(function (o) { return opt(it.code, o[0], o[1]); }).join('') + '</div>';
+  else if (it.type === 'nrs') h += '<div class="opts nrs">' + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(function (n) { return opt(it.code, String(n), String(n)); }).join('') + '</div><div class="muted" style="display:flex;justify-content:space-between"><span>不痛</span><span>最痛</span></div>';
+  else if (it.type === 'time') h += '<input type="time" id="in_' + it.code + '" onchange="setVal(\'' + it.code + '\',this.value)" style="max-width:200px">';
+  else if (it.type === 'text') h += '<textarea id="in_' + it.code + '" rows="3" maxlength="500" placeholder="（可留空）" onchange="setVal(\'' + it.code + '\',this.value)"></textarea>';
+  return h + '</div>';
+}
+function choose(el) {
+  var c = el.getAttribute('data-c');
+  Array.prototype.forEach.call(document.querySelectorAll('.o[data-c="' + c + '"]'), function (x) { x.classList.remove('on'); });
+  el.classList.add('on'); ANS[c] = el.getAttribute('data-v'); refresh();
+}
+function setVal(c, v) { if (v) ANS[c] = v; else delete ANS[c]; }
+function refresh() {
+  items().forEach(function (it) {
+    if (!it.show) return; var on = visible(it); $('q_' + it.code).style.display = on ? '' : 'none';
+    if (!on && ANS[it.code] !== undefined) { delete ANS[it.code]; Array.prototype.forEach.call(document.querySelectorAll('.o[data-c="' + it.code + '"]'), function (x) { x.classList.remove('on'); }); }
+  });
+  var req = required(), done = req.filter(function (c) { return ANS[c] !== undefined; }).length;
+  $('prog').textContent = '已完成 ' + done + ' / ' + req.length + ' 題';
+  req.forEach(function (c) { if (ANS[c] !== undefined) $('q_' + c).classList.remove('miss'); });
+  if (done === req.length) $('pErr').textContent = '';
+}
+function submitPatient() {
+  var miss = required().filter(function (c) { return ANS[c] === undefined; });
+  Array.prototype.forEach.call(document.querySelectorAll('.q.miss'), function (x) { x.classList.remove('miss'); });
+  if (miss.length) {
+    miss.forEach(function (c) { $('q_' + c).classList.add('miss'); });
+    $('pErr').textContent = '還有 ' + miss.length + ' 題沒有回答（已用淺紅色標出）。';
+    $('q_' + miss[0]).scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
+  }
+  var d1 = {}; Object.keys(ANS).forEach(function (k) { d1[k] = ANS[k]; });
+  finish(d1);
+}
+
+/* ---------- 存檔與上傳（先存在平板，再上傳；失敗會留著重傳） ---------- */
+function queue() { try { return JSON.parse(ls('pain_visit_queue') || '[]'); } catch (e) { return []; } }
+function saveQueue(q) { ls('pain_visit_queue', JSON.stringify(q)); renderQueue(); }
+function finish(d1) {
+  if (d1 === null && !confirm('只儲存同仁觀察，不填病人問卷？')) return;
+  var by = $('by').value.trim(); ls('pain_by', by);
+  var st = { '肌力': STAFF['肌力'] || '', '麻': STAFF['麻'] || '', '活動': STAFF['活動'] || '', drug: $('drug').value.trim(), drugTime: $('drugTime').value.replace('T', ' '), note: $('note').value.trim() };
+  var rec = { vid: Date.now().toString(36) + Math.random().toString(36).slice(2, 12), caseId: CUR.id, bed: CUR.bed, t: nowStr(), by: by, staff: st, d1: d1 };
+  var q = queue(); q.push(rec); saveQueue(q);
+  if (d1) { CUR.d1 = rec.t.slice(0, 10); ls('pain_cases', JSON.stringify(CASES)); $('thanksText').textContent = D1_SURVEY.thanks; show('vThanks'); }
+  else backToList();
+  flush();
+}
+function backToList() { renderCases(ls('pain_cases_at') || ''); renderQueue(); show('vList'); }
+var FLUSHING = false;
+function flush() {
+  var q = queue(); if (FLUSHING || !q.length || !navigator.onLine) return;
+  FLUSHING = true;
+  var rec = q[0];
+  pnPost('visit', KEY, rec).then(function (r) {
+    FLUSHING = false;
+    if (r && r.ok) { saveQueue(queue().filter(function (x) { return x.vid !== rec.vid; })); if ($('vList').style.display === '') renderCases(ls('pain_cases_at') || ''); flush(); }
+    else if (r && r.error && !/沒有收到結果/.test(r.error)) {   // 後端拒收（例如個案被刪）：標記錯誤，不再重傳，留給同仁處理
+      var qq = queue(); qq.forEach(function (x) { if (x.vid === rec.vid) x.err = r.error; }); qq.sort(function (a, b) { return (a.err ? 1 : 0) - (b.err ? 1 : 0); }); saveQueue(qq);
+      if (qq[0] && !qq[0].err) flush();
+    }
+  }).catch(function () { FLUSHING = false; });
+}
+function renderQueue() {
+  var q = queue(), c = $('queueCard'); c.style.display = q.length ? '' : 'none';
+  c.innerHTML = q.length ? '<b>待上傳 ' + q.length + ' 筆</b><div class="sub">連上網路後會自動上傳，請不要清除瀏覽器資料。</div>' + q.map(function (x) {
+    return '<div class="muted">' + esc(x.bed) + '　' + esc(x.t) + (x.d1 ? '　含問卷' : '') + (x.err ? '　<span class="err">上傳被拒：' + esc(x.err) + '</span> <a href="#" onclick="dropRec(\'' + x.vid + '\');return false">刪除這筆</a>' : '') + '</div>';
+  }).join('') + '<button class="ghost" style="margin-top:8px" onclick="flush()">立即上傳</button>' : '';
+}
+function dropRec(vid) { if (confirm('刪除這筆尚未上傳的紀錄？')) saveQueue(queue().filter(function (x) { return x.vid !== vid; })); }
+</script>
+</body>
+</html>
