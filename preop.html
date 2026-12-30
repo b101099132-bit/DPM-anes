@@ -83,14 +83,20 @@
     </div>
 
     <div class="card adminonly" id="recCard" style="display:none">
-      <h2>登記明細｜僅管理員可見</h2>
+      <h2>登記明細｜僅管理員可見　<button class="small ghost" id="recToggle" onclick="toggleRecs()">展開</button> <span class="muted" id="recN0" style="font-weight:normal"></span></h2>
+      <div id="recBody" style="display:none">
+      <div class="bar">
+        查詢區間 <input type="date" id="fFrom" onchange="renderRecs()"> 至 <input type="date" id="fTo" onchange="renderRecs()"> <button class="small ghost" onclick="clearRange()">清除區間</button>
+        <span class="muted">沒填區間時，依頁面最上方選的月份</span>
+      </div>
       <div class="bar">
         <select id="fTier" onchange="renderRecs()"><option value="">全部分層</option><option value="B">病人在院但未完成</option><option value="A">病人前一天不在院</option><option value="E">急診手術</option></select>
         <select id="fDoc" onchange="renderRecs()"></select>
         <label><input type="checkbox" id="fVoid" onchange="renderRecs()"> 顯示已作廢</label>
-        <button class="ghost small" onclick="csv()">下載 CSV（所選期間）</button><span class="muted" id="recN"></span>
+        <button class="ghost small" onclick="csv()">下載 CSV（目前查詢結果）</button><span class="muted" id="recN"></span>
       </div>
       <table id="recTable"></table>
+      </div>
     </div>
 
     <div class="card adminonly" id="qrCard" style="display:none">
@@ -150,7 +156,7 @@ function load(msg) {
     $('mFrom').innerHTML = opts; $('mTo').innerHTML = opts;
     if (!first && months.indexOf(keepF) >= 0 && months.indexOf(keepT) >= 0) { $('mFrom').value = keepF; $('mTo').value = keepT; }
     else if (dataMonths.length) { $('mTo').value = dataMonths[dataMonths.length - 1]; $('mFrom').value = dataMonths[Math.max(0, dataMonths.length - 3)]; }
-    if (admin) drawQr();
+    if (admin) { drawQr(); if (first) { var op = '0'; try { op = localStorage.getItem('pc_rec_open') || '0'; } catch (e) {} showRecs(op === '1'); } }
     render();
     setStatus(msg || ('已載入　' + esc(r.now)));
   }, function () { setStatus('<span class="err">連線失敗</span>'); });
@@ -269,10 +275,13 @@ function renderDocs(rows) {
 }
 function recList() {
   var t = $('fTier').value, doc = $('fDoc').value, sv = $('fVoid').checked;
-  return D.rows.filter(function (x) { return inPeriod(x) && (sv || x[R.voided] !== '是') && (!t || x[R.tier] === t) && (!doc || dutyOf(x) === doc); }).sort(function (a, b) { return a[R.day] < b[R.day] ? 1 : a[R.day] > b[R.day] ? -1 : 0; });
+  var f = $('fFrom').value, t2 = $('fTo').value, ranged = !!(f || t2);   // 有填查詢區間就用日期區間，否則用最上方的月份
+  return D.rows.filter(function (x) { return (ranged ? ((!f || x[R.day] >= f) && (!t2 || x[R.day] <= t2)) : inPeriod(x)) && (sv || x[R.voided] !== '是') && (!t || x[R.tier] === t) && (!doc || dutyOf(x) === doc); }).sort(function (a, b) { return a[R.day] < b[R.day] ? 1 : a[R.day] > b[R.day] ? -1 : 0; });
 }
 function renderRecs() {
   var list = recList(), MAX = 300;
+  var f = $('fFrom').value, t = $('fTo').value;
+  $('recN0').textContent = '（' + (f || t ? (f || '最早') + ' 至 ' + (t || '最新') : $('mFrom').value + '–' + $('mTo').value) + '，' + list.length + ' 筆）';
   $('recN').textContent = list.length + ' 筆' + (list.length > MAX ? '（只列最近 ' + MAX + ' 筆，完整請下載 CSV）' : '');
   $('recTable').innerHTML = '<tr><th>手術日</th><th>病歷號</th><th>科別</th><th>門／住</th><th>分層</th><th>原因</th><th>補充說明</th><th>責任醫師<br>（前一天值班）</th><th>登記</th><th></th></tr>' + list.slice(0, MAX).map(function (x) {
     var v = x[R.voided] === '是';
@@ -280,6 +289,12 @@ function renderRecs() {
       '</td><td class="t">' + esc(x[R.note]) + (x[R.orig] ? '<div class="muted">原表：' + esc(x[R.orig]) + (x[R.oldDoc] ? '｜當日補做 ' + esc(x[R.oldDoc]) : '') + '</div>' : '') + (x[R.modUnit] ? '<div class="muted">' + esc(x[R.modUnit]) + ' ' + esc(x[R.modTime].slice(5)) + ' 修改；修改前：' + esc(x[R.before]).replace(/\n/g, '<br>') + '</div>' : '') + '</td><td>' + esc(x[R.duty]) + '</td><td class="muted">' + esc(x[R.src] === '舊資料匯入' ? '舊資料' : x[R.unit] + ' ' + x[R.time].slice(5)) +
       '</td><td><button class="small ghost" onclick="voidRec(\'' + esc(x[R.id]) + '\',' + (v ? 1 : 0) + ')">' + (v ? '復原' : '作廢') + '</button></td></tr>'; }).join('');
 }
+function showRecs(open) {
+  $('recBody').style.display = open ? '' : 'none'; $('recToggle').textContent = open ? '收起' : '展開';
+  try { localStorage.setItem('pc_rec_open', open ? '1' : '0'); } catch (e) {}
+}
+function toggleRecs() { showRecs($('recBody').style.display === 'none'); }
+function clearRange() { $('fFrom').value = ''; $('fTo').value = ''; renderRecs(); }
 function voidRec(id, undo) {
   if (!confirm(undo ? '復原這筆登記？' : '作廢這筆登記？（不列入統計，可再復原）')) return;
   setStatus('處理中…');
@@ -289,7 +304,7 @@ function csv() {
   var head = ['手術日', '病歷號', '科別', '門診或住院', '分層', '原因', '補充說明', '責任醫師(前一天值班)', '登記單位', '登記時間', '來源', '作廢', '原始原因', '當日補做醫師(舊表)', '修改單位', '修改時間', '修改前'];
   var q = function (s) { return '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; };
   var body = recList().map(function (x) { return [x[R.day], x[R.mrn], x[R.dept], x[R.io], D.tiers[x[R.tier]] || x[R.tier], x[R.reason], x[R.note], x[R.duty], x[R.unit], x[R.time], x[R.src], x[R.voided], x[R.orig], x[R.oldDoc], x[R.modUnit], x[R.modTime], x[R.before]].map(q).join(','); });
-  saveBlob(new Blob(['\ufeff' + head.map(q).join(',') + '\r\n' + body.join('\r\n')], { type: 'text/csv' }), '麻醉諮詢當日補做_' + $('mFrom').value.replace('/', '') + '-' + $('mTo').value.replace('/', '') + '.csv');
+  saveBlob(new Blob(['\ufeff' + head.map(q).join(',') + '\r\n' + body.join('\r\n')], { type: 'text/csv' }), '麻醉諮詢當日補做_' + (($('fFrom').value || $('fTo').value) ? ($('fFrom').value || '最早') + '_' + ($('fTo').value || '最新') : $('mFrom').value.replace('/', '') + '-' + $('mTo').value.replace('/', '')) + '.csv');
 }
 function entryUrl() { return location.href.replace(/[#?].*$/, '').replace(/[^\/]*$/, '') + 'preop-entry.html#k=' + encodeURIComponent(D.staffKey); }
 function gasEntryUrl() { return API_URL + '?page=preop-entry&k=' + encodeURIComponent(D.staffKey); }   // API_URL＝後端 /exec 網址（config.js）
