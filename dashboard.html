@@ -32,6 +32,7 @@
     <a class="form-link" href="#" id="qiLink">→ 品管紀錄</a>
     <a class="form-link" href="#" id="ssLink">→ 員工滿意度</a>
     <a class="form-link" href="#" id="asliLink">→ ASLI 問卷</a>
+    <a class="form-link" href="#" id="pcLink">→ 諮詢當日補做</a>
   </h1>
   <div id="status">載入中…</div>
 
@@ -73,6 +74,7 @@ function init() {
   document.getElementById('qiLink').href = 'qi.html#' + encodeURIComponent(code);
   document.getElementById('ssLink').href = 'staff-survey.html#' + encodeURIComponent(code);
   document.getElementById('asliLink').href = 'asli.html#' + encodeURIComponent(code);
+  document.getElementById('pcLink').href = 'preop.html#' + encodeURIComponent(code);
   jsonp({ action: 'auth', passcode: code }, function (res) {
     if (!res || !res.ok || res.role !== 'admin') {
       document.getElementById('status').innerHTML = '<span class="err">僅限管理員瀏覽</span>';

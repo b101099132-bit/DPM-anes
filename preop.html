@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Cache-Control" content="no-cache, must-revalidate">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>麻醉諮詢當日補做 | DPM-anes</title>
+<style>
+  body { font-family: "Microsoft JhengHei", system-ui, sans-serif; background: #f0f4f8; margin: 0; padding: 20px; color: #223; }
+  .wrap { max-width: 1200px; margin: 0 auto; }
+  h1 { font-size: 1.3rem; color: #1a3c5e; }
+  h1 a { font-size: .85rem; margin-left: 12px; font-weight: normal; }
+  .card { background: #fff; border-radius: 10px; box-shadow: 0 1px 6px rgba(0,0,0,.06); padding: 16px 20px; margin-bottom: 16px; overflow-x: auto; }
+  .card h2 { font-size: 1.05rem; color: #1a5e9e; margin: 0 0 12px; border-left: 4px solid #1a5e9e; padding-left: 8px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; font-size: .9rem; }
+  select, input { font: inherit; font-size: .88rem; padding: 4px 6px; border: 1px solid #bcd; border-radius: 6px; }
+  input.den { width: 70px; text-align: right; }
+  button { font: inherit; font-size: .88rem; padding: 5px 12px; border: 0; border-radius: 6px; background: #1a5e9e; color: #fff; cursor: pointer; }
+  button.ghost { background: #eef4fa; color: #1a5e9e; } button.small { padding: 2px 8px; font-size: .8rem; }
+  table { border-collapse: collapse; width: 100%; font-size: .86rem; }
+  th, td { border-bottom: 1px solid #e3ecf3; padding: 6px 7px; text-align: left; vertical-align: top; white-space: nowrap; }
+  th { color: #567; font-weight: normal; font-size: .8rem; background: #f7fafc; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td.t { white-space: normal; min-width: 160px; }
+  tr.sum td { background: #eef4fa; font-weight: bold; }
+  tr.void td { color: #aab; text-decoration: line-through; } tr.void td:last-child { text-decoration: none; }
+  .muted { color: #89a; font-size: .85rem; } .err { color: #c0392b; font-weight: bold; } .hi { color: #c0392b; font-weight: bold; } .good { color: #1e8449; font-weight: bold; }
+  .note { background: #fff8e1; border: 1px solid #f1e3a6; border-radius: 6px; padding: 6px 10px; font-size: .82rem; color: #7a5a00; margin-bottom: 10px; white-space: normal; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+  .kpi { background: #f7fafc; border-radius: 8px; padding: 10px 12px; }
+  .kpi .k { font-size: .8rem; color: #678; } .kpi .v { font-size: 1.5rem; font-weight: bold; color: #1a3c5e; } .kpi .s { font-size: .78rem; color: #89a; }
+  .chartbox { position: relative; height: 340px; }
+  .tagA, .tagB, .tagE { display: inline-block; font-size: .72rem; padding: 1px 6px; border-radius: 9px; color: #fff; }
+  .tagA { background: #2f7dc1; } .tagB { background: #d9822b; } .tagE { background: #8a97a5; }
+  .qr { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; } .qr svg { width: 150px; height: 150px; }
+  #status { color: #789; margin-bottom: 10px; }
+  @media print { body { background: #fff; padding: 0; } .noprint, .adminonly { display: none !important; } .printonly { display: inline !important; } .card { box-shadow: none; break-inside: avoid; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>麻醉諮詢當日補做<span id="nav"></span></h1>
+  <div id="status">載入中…</div>
+  <div id="main" style="display:none">
+
+    <div class="card">
+      <div class="bar noprint">
+        期間 <select id="mFrom" onchange="render()"></select> 至 <select id="mTo" onchange="render()"></select>
+        <label><input type="checkbox" id="incE" onchange="render()"> 急診列入計算</label>
+        <button class="ghost" onclick="load()">重新整理</button> <button class="ghost" onclick="window.print()">列印報表</button>
+      </div>
+      <div class="note" id="scopeNote"></div>
+      <div class="kpis" id="kpis"></div>
+    </div>
+
+    <div class="card">
+      <h2 id="t1">每月當日補做件數與比例</h2>
+      <div class="chartbox"><canvas id="c1"></canvas></div>
+      <div class="bar noprint" style="margin-top:8px"><button class="ghost small" onclick="png('c1','當日補做-每月件數與比例')">下載圖檔</button></div>
+      <table id="monthTable" style="margin-top:8px"></table>
+      <div class="muted noprint" id="denHint" style="margin-top:6px"></div>
+    </div>
+
+    <div class="card">
+      <h2>未完成原因（依歸因分層）</h2>
+      <div class="chartbox" style="height:420px"><canvas id="c3"></canvas></div>
+      <div class="bar noprint" style="margin-top:8px"><button class="ghost small" onclick="png('c3','當日補做-未完成原因')">下載圖檔</button></div>
+      <table id="reasonTable" style="margin-top:8px"></table>
+    </div>
+
+    <div class="card">
+      <h2>各科當日補做件數</h2>
+      <div class="chartbox"><canvas id="c2"></canvas></div>
+      <div class="bar noprint" style="margin-top:8px"><button class="ghost small" onclick="png('c2','當日補做-各科件數')">下載圖檔</button></div>
+      <table id="deptTable" style="margin-top:8px"></table>
+    </div>
+
+    <div class="card adminonly" id="docCard" style="display:none">
+      <h2>責任醫師（手術前一天的總院值班醫師）｜僅管理員可見</h2>
+      <div class="note">由已發布的班表自動帶出，同仁登記時不填醫師。主要看「病人在院但未完成」這一欄；門診手術、當日入院和急診與前一天值班無關，列出只供對照。</div>
+      <table id="docTable"></table>
+    </div>
+
+    <div class="card adminonly" id="recCard" style="display:none">
+      <h2>登記明細｜僅管理員可見</h2>
+      <div class="bar">
+        <select id="fTier" onchange="renderRecs()"><option value="">全部分層</option><option value="B">病人在院但未完成</option><option value="A">病人前一天不在院</option><option value="E">急診手術</option></select>
+        <select id="fDoc" onchange="renderRecs()"></select>
+        <label><input type="checkbox" id="fVoid" onchange="renderRecs()"> 顯示已作廢</label>
+        <button class="ghost small" onclick="csv()">下載 CSV（所選期間）</button><span class="muted" id="recN"></span>
+      </div>
+      <table id="recTable"></table>
+    </div>
+
+    <div class="card adminonly" id="qrCard" style="display:none">
+      <h2>登記頁 QR code（給恢復室、諮詢室同仁）</h2>
+      <div class="note">掃過一次，手機或電腦就會記住金鑰，之後直接開登記頁即可。這個金鑰只能登記和看當天清單（病歷號只顯示末三碼），看不到報表。</div>
+      <div class="qr"><div id="qr"></div><div><b>麻醉諮詢當日補做登記</b><br><span class="muted">手術當天才完成麻醉諮詢的病人，一位登記一筆，不用填醫師</span>
+        <div class="bar" style="margin-top:8px"><button class="ghost" onclick="downloadQr()">下載圖檔（PNG）</button> <button class="ghost" onclick="copyUrl()">複製登記網址</button></div></div></div>
+    </div>
+
+    <div class="card adminonly" id="impCard" style="display:none">
+      <h2>匯入舊 Excel 登錄</h2>
+      <div class="note">選「麻醉諮詢當日補做比例統計表」Excel 檔（讀「每日未完成登錄」工作表）。每次匯入會先清掉上一次匯入的舊資料再整批寫入，所以可以重複匯入，不會重複；用登記頁登記的資料不受影響。正式改用登記頁那天，再匯入一次最後版本的 Excel 即可。</div>
+      <div class="bar"><input type="file" id="xlsx" accept=".xlsx,.xls"> <button onclick="importXlsx()">匯入</button><span id="impMsg" class="muted"></span></div>
+    </div>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
+<script src="config.js?v=7"></script>
+<script src="common.js?v=7"></script>
+<script>
+var CODE = getPasscode(), D = null, CH = {}, PERIOD = [];
+var R = { day: 0, dept: 1, io: 2, tier: 3, reason: 4, id: 5, mrn: 6, note: 7, unit: 8, time: 9, src: 10, voided: 11, orig: 12, oldDoc: 13, duty: 14 };
+var TCOL = { A: '#2f7dc1', B: '#d9822b', E: '#8a97a5' };
+var MCOL = ['#2f7dc1', '#d9822b', '#3a9d6e', '#8e5bb5', '#c9534f', '#1a9aa0', '#b08a1e', '#6b7785', '#d46a9c', '#4d6fd0', '#7fae3b', '#a0623a'];
+var $ = function (id) { return document.getElementById(id); };
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+function setStatus(h) { $('status').innerHTML = h; }
+function roc(day) { return (parseInt(day.slice(0, 4), 10) - 1911) + '/' + day.slice(5, 7); }
+function pct(n, d) { return d > 0 ? (n / d * 100).toFixed(1) + '%' : '—'; }
+function pcPost(action, data, done) {
+  var rid = Date.now().toString(36) + Math.random().toString(36).slice(2, 10), tries = 0;
+  var poll = function () {
+    jsonp({ action: 'pcResult', rid: rid }, function (r) {
+      if (r && r.pending && ++tries < 25) return setTimeout(poll, 1500);
+      done(r && r.pending ? { ok: false, error: '沒有收到結果，請重新整理確認' } : r);
+    }, function () { done({ ok: false, error: '連線失敗' }); });
+  };
+  fetch(API_URL, { method: 'POST', mode: 'no-cors', body: new URLSearchParams({ action: action, passcode: CODE, rid: rid, data: JSON.stringify(data) }) })
+    .then(function () { setTimeout(poll, 900); }, function () { done({ ok: false, error: '連線失敗' }); });
+}
+function load(msg) {
+  if (!CODE) { setStatus('<span class="err">請從首頁登入</span>　<a href="index.html">回首頁</a>'); return; }
+  setStatus('讀取中…');
+  jsonp({ action: 'pcReport', passcode: CODE }, function (r) {
+    if (!r || !r.ok) { setStatus('<span class="err">' + esc((r && r.error) || '讀取失敗') + '</span>　<a href="index.html">回首頁</a>'); return; }
+    var first = !D; D = r; $('main').style.display = '';
+    var admin = r.role === 'admin';
+    $('nav').innerHTML = admin ? '<a href="dashboard.html#' + encodeURIComponent(CODE) + '">← 管理儀表板</a>' : r.role === 'leader' ? '<a href="report.html#' + encodeURIComponent(CODE) + '">← 分析報表</a>' : '<a href="form.html#' + encodeURIComponent(CODE) + '">← 月報填報</a>';
+    ['docCard', 'recCard', 'qrCard', 'impCard'].forEach(function (id) { $(id).style.display = admin ? '' : 'none'; });
+    var ms = {}; liveRows().forEach(function (x) { ms[roc(x[R.day])] = 1; }); Object.keys(D.denoms).forEach(function (m) { ms[m] = 1; });
+    var months = Object.keys(ms).sort(), withData = {}; liveRows().forEach(function (x) { withData[roc(x[R.day])] = 1; });
+    var dataMonths = Object.keys(withData).sort(), keepF = $('mFrom').value, keepT = $('mTo').value;
+    var opts = months.map(function (m) { return '<option>' + m + '</option>'; }).join('');
+    $('mFrom').innerHTML = opts; $('mTo').innerHTML = opts;
+    if (!first && months.indexOf(keepF) >= 0 && months.indexOf(keepT) >= 0) { $('mFrom').value = keepF; $('mTo').value = keepT; }
+    else if (dataMonths.length) { $('mTo').value = dataMonths[dataMonths.length - 1]; $('mFrom').value = dataMonths[Math.max(0, dataMonths.length - 3)]; }
+    if (admin) drawQr();
+    render();
+    setStatus(msg || ('已載入　' + esc(r.now)));
+  }, function () { setStatus('<span class="err">連線失敗</span>'); });
+}
+function liveRows() { return D.rows.filter(function (x) { return x[R.voided] !== '是'; }); }
+function inPeriod(x) { var m = roc(x[R.day]); return m >= $('mFrom').value && m <= $('mTo').value; }
+function counted(x) { return x[R.tier] !== 'E' || $('incE').checked; }
+function render() {
+  if ($('mFrom').value > $('mTo').value) $('mTo').value = $('mFrom').value;
+  var from = $('mFrom').value, to = $('mTo').value, incE = $('incE').checked;
+  PERIOD = []; Array.prototype.forEach.call($('mFrom').options, function (o) { if (o.value >= from && o.value <= to) PERIOD.push(o.value); });
+  var rows = liveRows().filter(inPeriod), use = rows.filter(counted);
+  var by = function (list, f) { var o = {}; list.forEach(function (x) { var k = f(x); o[k] = (o[k] || 0) + 1; }); return o; };
+  var nE = rows.filter(function (x) { return x[R.tier] === 'E'; }).length, nA = rows.filter(function (x) { return x[R.tier] === 'A'; }).length, nB = rows.filter(function (x) { return x[R.tier] === 'B'; }).length;
+  var den = 0, denMiss = []; PERIOD.forEach(function (m) { if (D.denoms[m] > 0) den += D.denoms[m]; else denMiss.push(m); });
+  var ratio = denMiss.length ? null : use.length / den * 100;
+  $('scopeNote').innerHTML = '統計期間 ' + esc(from) + (from !== to ? '–' + esc(to) : '') + '。當日補做＝手術當天才完成麻醉諮詢的件數' + (incE ? '（含急診，與 2026-12-16 術管會報告的算法相同）' : '（不含急診；急診 ' + nE + ' 件另列）') +
+    '；比例＝當日補做件數 ÷ 麻醉總量。評鑑標準 ' + D.std + '%。';
+  $('kpis').innerHTML =
+    '<div class="kpi"><div class="k">當日補做件數</div><div class="v">' + use.length + '</div><div class="s">門診 ' + use.filter(function (x) { return x[R.io] === '門診'; }).length + '　住院 ' + use.filter(function (x) { return x[R.io] === '住院'; }).length + '</div></div>' +
+    '<div class="kpi"><div class="k">當日補做比例</div><div class="v ' + (ratio === null ? '' : ratio > D.std ? 'hi' : 'good') + '">' + (ratio === null ? '—' : ratio.toFixed(1) + '%') + '</div><div class="s">' + (ratio === null ? '缺麻醉總量：' + esc(denMiss.join('、')) : '麻醉總量 ' + den + '；標準 ' + D.std + '%') + '</div></div>' +
+    '<div class="kpi"><div class="k"><span class="tagA">A</span> 病人前一天不在院</div><div class="v">' + nA + '</div><div class="s">門診手術、當日入院｜占 ' + pct(nA, use.length) + '</div></div>' +
+    '<div class="kpi"><div class="k"><span class="tagB">B</span> 病人在院但未完成</div><div class="v">' + nB + '</div><div class="s">占 ' + pct(nB, use.length) + (den && !denMiss.length ? '｜占麻醉總量 ' + pct(nB, den) : '') + '</div></div>' +
+    '<div class="kpi"><div class="k"><span class="tagE">急</span> 急診手術</div><div class="v">' + nE + '</div><div class="s">' + (incE ? '已列入計算' : '不列入計算') + '</div></div>';
+
+  // ---- 每月
+  var mt = '<tr><th>月份</th><th class="num">麻醉總量</th><th class="num">當日補做</th><th class="num">比例</th><th class="num">門診</th><th class="num">住院</th><th class="num">A 不在院</th><th class="num">B 在院未完成</th><th class="num">急診</th></tr>';
+  var mData = PERIOD.map(function (m) {
+    var mr = rows.filter(function (x) { return roc(x[R.day]) === m; }), mu = mr.filter(counted), t = function (k) { return mr.filter(function (x) { return x[R.tier] === k; }).length; };
+    return { m: m, den: D.denoms[m] || 0, n: mu.length, opd: mu.filter(function (x) { return x[R.io] === '門診'; }).length, ipd: mu.filter(function (x) { return x[R.io] === '住院'; }).length, A: t('A'), B: t('B'), E: t('E') };
+  });
+  mData.forEach(function (o) {
+    var r = o.den ? o.n / o.den * 100 : null;
+    mt += '<tr><td>' + o.m + '</td><td class="num"><input class="den noprint" id="den_' + o.m.replace('/', '_') + '" value="' + (o.den || '') + '" inputmode="numeric"><span class="printonly" style="display:none">' + (o.den || '') + '</span> <button class="small ghost noprint" onclick="saveDen(\'' + o.m + '\')">存</button></td><td class="num">' + o.n +
+      '</td><td class="num' + (r !== null && r > D.std ? ' hi' : '') + '">' + (r === null ? '—' : r.toFixed(1) + '%') + '</td><td class="num">' + o.opd + '</td><td class="num">' + o.ipd + '</td><td class="num">' + o.A + '</td><td class="num">' + o.B + '</td><td class="num">' + o.E + '</td></tr>';
+  });
+  mt += '<tr class="sum"><td>合計</td><td class="num">' + (denMiss.length ? '—' : den) + '</td><td class="num">' + use.length + '</td><td class="num">' + (ratio === null ? '—' : ratio.toFixed(1) + '%') + '</td><td class="num">' + use.filter(function (x) { return x[R.io] === '門診'; }).length + '</td><td class="num">' + use.filter(function (x) { return x[R.io] === '住院'; }).length + '</td><td class="num">' + nA + '</td><td class="num">' + nB + '</td><td class="num">' + nE + '</td></tr>';
+  $('monthTable').innerHTML = mt;
+  $('denHint').textContent = '麻醉總量每月月底填一次（115/01–10 取自 2026-12-16 術管會資料）。改完按「存」。';
+  var ds = [{ type: 'bar', label: 'A 病人前一天不在院', data: mData.map(function (o) { return o.A; }), backgroundColor: TCOL.A, stack: 's', yAxisID: 'y', order: 2 },
+    { type: 'bar', label: 'B 病人在院但未完成', data: mData.map(function (o) { return o.B; }), backgroundColor: TCOL.B, stack: 's', yAxisID: 'y', order: 2 }];
+  if (incE) ds.push({ type: 'bar', label: '急診手術', data: mData.map(function (o) { return o.E; }), backgroundColor: TCOL.E, stack: 's', yAxisID: 'y', order: 2 });
+  ds.push({ type: 'line', label: '當日補做比例（%）', data: mData.map(function (o) { return o.den ? +(o.n / o.den * 100).toFixed(1) : null; }), borderColor: '#1a3c5e', backgroundColor: '#1a3c5e', yAxisID: 'y2', tension: 0, order: 1, datalabels: true });
+  ds.push({ type: 'line', label: '評鑑標準 ' + D.std + '%', data: mData.map(function () { return D.std; }), borderColor: '#c0392b', borderDash: [6, 4], pointRadius: 0, yAxisID: 'y2', order: 1 });
+  chart('c1', { data: { labels: PERIOD, datasets: ds }, options: { scales: { y: { stacked: true, beginAtZero: true, title: { display: true, text: '件數' } }, x: { stacked: true },
+    y2: { position: 'right', beginAtZero: true, grid: { drawOnChartArea: false }, title: { display: true, text: '比例（%）' } } } } });
+
+  // ---- 原因
+  var reasons = D.reasons.filter(function (x) { return (x[0] !== 'E' || incE) && use.some(function (u) { return u[R.reason] === x[1]; }); });
+  var extra = {}; use.forEach(function (u) { if (!D.reasons.some(function (x) { return x[1] === u[R.reason]; })) extra[u[R.reason]] = u[R.tier]; });
+  Object.keys(extra).forEach(function (k) { reasons.push([extra[k], k]); });
+  chart('c3', { type: 'bar', data: { labels: reasons.map(function (x) { return (x[0] === 'E' ? '急' : x[0]) + '｜' + x[1]; }), datasets: PERIOD.map(function (m, i) {
+    return { label: m, data: reasons.map(function (x) { return use.filter(function (u) { return u[R.reason] === x[1] && roc(u[R.day]) === m; }).length; }), backgroundColor: MCOL[i % MCOL.length] }; }) },
+    options: { indexAxis: 'y', scales: { x: { beginAtZero: true, ticks: { precision: 0 } } } } });
+  var rt = '<tr><th>分層</th><th>原因</th>' + PERIOD.map(function (m) { return '<th class="num">' + m + '</th>'; }).join('') + '<th class="num">合計</th><th class="num">占比</th></tr>';
+  reasons.forEach(function (x) {
+    var list = use.filter(function (u) { return u[R.reason] === x[1]; });
+    rt += '<tr><td><span class="tag' + x[0] + '">' + (x[0] === 'E' ? '急' : x[0]) + '</span> ' + esc(D.tiers[x[0]]) + '</td><td>' + esc(x[1]) + '</td>' + PERIOD.map(function (m) { return '<td class="num">' + list.filter(function (u) { return roc(u[R.day]) === m; }).length + '</td>'; }).join('') +
+      '<td class="num">' + list.length + '</td><td class="num">' + pct(list.length, use.length) + '</td></tr>';
+  });
+  $('reasonTable').innerHTML = rt;
+
+  // ---- 科別
+  var dc = by(use, function (x) { return x[R.dept]; }), depts = Object.keys(dc).sort(function (a, b) { return dc[b] - dc[a]; });
+  chart('c2', { type: 'bar', data: { labels: depts, datasets: PERIOD.map(function (m, i) {
+    return { label: m, data: depts.map(function (d) { return use.filter(function (u) { return u[R.dept] === d && roc(u[R.day]) === m; }).length; }), backgroundColor: MCOL[i % MCOL.length] }; }) },
+    options: { scales: { y: { beginAtZero: true, ticks: { precision: 0 } } } } });
+  var dt = '<tr><th>科別</th><th class="num">當日補做</th><th class="num">占比</th><th class="num">A 不在院</th><th class="num">B 在院未完成</th>' + (incE ? '<th class="num">急診</th>' : '') + '</tr>';
+  depts.forEach(function (d) {
+    var list = use.filter(function (u) { return u[R.dept] === d; }), t = function (k) { return list.filter(function (u) { return u[R.tier] === k; }).length; };
+    dt += '<tr><td>' + esc(d) + '</td><td class="num">' + list.length + '</td><td class="num">' + pct(list.length, use.length) + '</td><td class="num">' + t('A') + '</td><td class="num">' + t('B') + '</td>' + (incE ? '<td class="num">' + t('E') + '</td>' : '') + '</tr>';
+  });
+  $('deptTable').innerHTML = dt;
+
+  if (D.role === 'admin') { renderDocs(rows); renderRecs(); }
+}
+var whiteBg = { id: 'whiteBg', beforeDraw: function (c) { var g = c.ctx; g.save(); g.globalCompositeOperation = 'destination-over'; g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.restore(); } };
+var valueLabels = { id: 'valueLabels', afterDatasetsDraw: function (c) {   // 比例線上標數字
+  c.data.datasets.forEach(function (ds, i) { if (!ds.datalabels) return; var meta = c.getDatasetMeta(i), g = c.ctx; g.save(); g.fillStyle = '#1a3c5e'; g.font = 'bold 12px "Microsoft JhengHei", sans-serif'; g.textAlign = 'center';
+    meta.data.forEach(function (pt, j) { if (ds.data[j] !== null && ds.data[j] !== undefined) g.fillText(ds.data[j] + '%', pt.x, pt.y - 9); }); g.restore(); }); } };
+function chart(id, cfg) {
+  if (CH[id]) CH[id].destroy();
+  cfg.options = Object.assign({ responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { position: 'bottom' } } }, cfg.options || {});
+  cfg.plugins = [whiteBg, valueLabels];
+  CH[id] = new Chart($(id), cfg);
+}
+function saveBlob(blob, name) { var a = document.createElement('a'); a.download = name; a.href = URL.createObjectURL(blob); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000); }
+function png(id, name) { CH[id].canvas.toBlob(function (b) { saveBlob(b, name + '_' + $('mFrom').value.replace('/', '') + '-' + $('mTo').value.replace('/', '') + '.png'); }, 'image/png'); }
+function saveDen(m) {
+  var v = $('den_' + m.replace('/', '_')).value.trim();
+  if (v !== '' && !(parseInt(v, 10) > 0)) { alert('麻醉總量請填正整數'); return; }
+  setStatus('儲存中…');
+  pcPost('pcSaveDenom', { month: m, total: v }, function (r) { load(r && r.ok ? m + ' 麻醉總量已儲存' : '<span class="err">' + esc((r && r.error) || '儲存失敗') + '</span>'); });
+}
+
+/* ---------- 以下僅管理員 ---------- */
+function dutyOf(x) { return x[R.duty] || '（班表未發布或查無值班）'; }
+function renderDocs(rows) {
+  var docs = {}; rows.forEach(function (x) { var k = dutyOf(x); docs[k] = docs[k] || { B: 0, miss: 0, A: 0, E: 0 }; docs[k][x[R.tier]]++; if (x[R.reason] === '麻醉醫師未訪') docs[k].miss++; });
+  var names = Object.keys(docs).sort(function (a, b) { return docs[b].B - docs[a].B; });
+  $('docTable').innerHTML = '<tr><th>前一天值班醫師</th><th class="num">B 病人在院但未完成</th><th class="num">其中「麻醉醫師未訪」</th><th class="num">A 病人前一天不在院</th><th class="num">急診</th></tr>' +
+    names.map(function (k) { var o = docs[k]; return '<tr><td>' + esc(k) + '</td><td class="num"><b>' + o.B + '</b></td><td class="num">' + o.miss + '</td><td class="num">' + o.A + '</td><td class="num">' + o.E + '</td></tr>'; }).join('');
+  var keep = $('fDoc').value;
+  $('fDoc').innerHTML = '<option value="">全部責任醫師</option>' + names.map(function (k) { return '<option' + (k === keep ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('');
+}
+function recList() {
+  var t = $('fTier').value, doc = $('fDoc').value, sv = $('fVoid').checked;
+  return D.rows.filter(function (x) { return inPeriod(x) && (sv || x[R.voided] !== '是') && (!t || x[R.tier] === t) && (!doc || dutyOf(x) === doc); }).sort(function (a, b) { return a[R.day] < b[R.day] ? 1 : a[R.day] > b[R.day] ? -1 : 0; });
+}
+function renderRecs() {
+  var list = recList(), MAX = 300;
+  $('recN').textContent = list.length + ' 筆' + (list.length > MAX ? '（只列最近 ' + MAX + ' 筆，完整請下載 CSV）' : '');
+  $('recTable').innerHTML = '<tr><th>手術日</th><th>病歷號</th><th>科別</th><th>門／住</th><th>分層</th><th>原因</th><th>補充說明</th><th>責任醫師<br>（前一天值班）</th><th>登記</th><th></th></tr>' + list.slice(0, MAX).map(function (x) {
+    var v = x[R.voided] === '是';
+    return '<tr' + (v ? ' class="void"' : '') + '><td>' + esc(x[R.day]) + '</td><td>' + esc(x[R.mrn]) + '</td><td>' + esc(x[R.dept]) + '</td><td>' + esc(x[R.io]) + '</td><td><span class="tag' + x[R.tier] + '">' + (x[R.tier] === 'E' ? '急' : x[R.tier]) + '</span></td><td>' + esc(x[R.reason]) +
+      '</td><td class="t">' + esc(x[R.note]) + (x[R.orig] ? '<div class="muted">原表：' + esc(x[R.orig]) + (x[R.oldDoc] ? '｜當日補做 ' + esc(x[R.oldDoc]) : '') + '</div>' : '') + '</td><td>' + esc(x[R.duty]) + '</td><td class="muted">' + esc(x[R.src] === '舊資料匯入' ? '舊資料' : x[R.unit] + ' ' + x[R.time].slice(5)) +
+      '</td><td><button class="small ghost" onclick="voidRec(\'' + esc(x[R.id]) + '\',' + (v ? 1 : 0) + ')">' + (v ? '復原' : '作廢') + '</button></td></tr>'; }).join('');
+}
+function voidRec(id, undo) {
+  if (!confirm(undo ? '復原這筆登記？' : '作廢這筆登記？（不列入統計，可再復原）')) return;
+  setStatus('處理中…');
+  pcPost('pcVoid', undo ? { id: id, undo: 1 } : { id: id }, function (r) { load(r && r.ok ? (undo ? '已復原' : '已作廢') : '<span class="err">' + esc((r && r.error) || '失敗') + '</span>'); });
+}
+function csv() {
+  var head = ['手術日', '病歷號', '科別', '門診或住院', '分層', '原因', '補充說明', '責任醫師(前一天值班)', '登記單位', '登記時間', '來源', '作廢', '原始原因', '當日補做醫師(舊表)'];
+  var q = function (s) { return '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; };
+  var body = recList().map(function (x) { return [x[R.day], x[R.mrn], x[R.dept], x[R.io], D.tiers[x[R.tier]] || x[R.tier], x[R.reason], x[R.note], x[R.duty], x[R.unit], x[R.time], x[R.src], x[R.voided], x[R.orig], x[R.oldDoc]].map(q).join(','); });
+  saveBlob(new Blob(['\ufeff' + head.map(q).join(',') + '\r\n' + body.join('\r\n')], { type: 'text/csv' }), '麻醉諮詢當日補做_' + $('mFrom').value.replace('/', '') + '-' + $('mTo').value.replace('/', '') + '.csv');
+}
+function entryUrl() { return location.href.replace(/[#?].*$/, '').replace(/[^\/]*$/, '') + 'preop-entry.html#k=' + encodeURIComponent(D.staffKey); }
+function drawQr() { try { var q = qrcode(0, 'M'); q.addData(entryUrl()); q.make(); $('qr').innerHTML = q.createSvgTag(4, 0); } catch (e) { $('qr').innerHTML = '<span class="err">QR 產生失敗</span>'; } }
+function copyUrl() {
+  var u = entryUrl(), done = function () { setStatus('已複製登記網址（含登記金鑰，請只傳給恢復室、諮詢室同仁）'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(done, function () { prompt('請手動複製登記網址：', u); }); else prompt('請手動複製登記網址：', u);
+}
+function downloadQr() {
+  try {
+    var q = qrcode(0, 'M'); q.addData(entryUrl()); q.make();
+    var n = q.getModuleCount(), cell = 14, m = 4 * cell, w = n * cell + m * 2, cap = 90, cv = document.createElement('canvas'); cv.width = w; cv.height = w + cap;
+    var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000';
+    for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(m + c * cell, m + r * cell, cell, cell);
+    g.textAlign = 'center'; g.font = 'bold 32px "Microsoft JhengHei", sans-serif'; g.fillText('麻醉諮詢當日補做登記', w / 2, w + 18);
+    g.font = '22px "Microsoft JhengHei", sans-serif'; g.fillStyle = '#555'; g.fillText('僅限恢復室、諮詢室同仁使用', w / 2, w + 58);
+    cv.toBlob(function (b) { saveBlob(b, '麻醉諮詢當日補做-登記QRcode.png'); }, 'image/png');
+  } catch (e) { alert('圖檔產生失敗：' + e); }
+}
+function importXlsx() {
+  var f = $('xlsx').files[0]; if (!f) { alert('請先選 Excel 檔'); return; }
+  var run = function () {
+    var fr = new FileReader();
+    fr.onload = function () {
+      try {
+        var wb = XLSX.read(new Uint8Array(fr.result), { type: 'array' }), ws = wb.Sheets['每日未完成登錄'];
+        if (!ws) { $('impMsg').innerHTML = '<span class="err">找不到「每日未完成登錄」工作表</span>'; return; }
+        var aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: null }), rows = [];
+        for (var i = 1; i < aoa.length; i++) { var a = aoa[i] || []; if ([0, 1, 2, 3, 5, 7].every(function (j) { return a[j] === null || a[j] === undefined || a[j] === ''; })) continue; rows.push([a[0], a[1], a[2], a[3], a[5], a[7]]); }
+        if (!rows.length) { $('impMsg').innerHTML = '<span class="err">工作表裡沒有資料</span>'; return; }
+        if (!confirm('讀到 ' + rows.length + ' 筆。匯入會取代上一次匯入的舊資料（登記頁的資料不動）。繼續？')) { $('impMsg').textContent = ''; return; }
+        $('impMsg').textContent = '匯入中（' + rows.length + ' 筆）…';
+        pcPost('pcImport', { rows: rows }, function (r) {
+          if (!r || !r.ok) { $('impMsg').innerHTML = '<span class="err">' + esc((r && r.error) || '匯入失敗') + '</span>'; return; }
+          load('已匯入 ' + r.n + ' 筆（' + r.from + ' 至 ' + r.to + '）' + (r.badN ? '；有 ' + r.badN + ' 列看不懂、沒有匯入：' + esc(r.bad.join('；')) : ''));
+          $('impMsg').textContent = '已匯入 ' + r.n + ' 筆' + (r.badN ? '，' + r.badN + ' 列沒有匯入（見頁首訊息）' : '');
+        });
+      } catch (e) { $('impMsg').innerHTML = '<span class="err">讀檔失敗：' + esc(e) + '</span>'; }
+    };
+    fr.readAsArrayBuffer(f);
+  };
+  $('impMsg').textContent = '讀檔中…';
+  if (window.XLSX) return run();
+  var s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload = run;
+  s.onerror = function () { $('impMsg').innerHTML = '<span class="err">Excel 讀取元件載入失敗，請檢查網路</span>'; }; document.head.appendChild(s);
+}
+load();
+</script>
+</body>
+</html>

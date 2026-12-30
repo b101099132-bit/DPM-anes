@@ -127,6 +127,7 @@ function init() {
     }
     var nav = '';
     if (res.role === 'admin') nav = '<a class="nav" href="dashboard.html#' + encodeURIComponent(code) + '">→ 管理儀表板</a>';
+    nav += ' <a class="nav" href="preop.html#' + encodeURIComponent(code) + '">→ 麻醉諮詢當日補做</a>';
     document.getElementById('navLinks').innerHTML = nav;
     loadSite('hq'); loadSite('ak');
   });
