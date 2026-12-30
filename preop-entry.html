@@ -52,6 +52,11 @@
         <label class="f">門診或住院</label>
         <div class="chips" id="io"></div>
       </div>
+      <div id="admBox" style="display:none">
+        <label class="f">實際住院時間（必填）</label>
+        <div class="chips" id="admDay" style="margin-bottom:7px"></div>
+        <input type="time" id="admTime">
+      </div>
       <label class="f" id="noteLabel">補充說明（選填）</label>
       <input type="text" id="note" maxlength="200" autocomplete="off">
       <button class="go" id="go" onclick="save()">登記</button>
@@ -67,7 +72,7 @@
 <script src="config.js?v=8"></script>
 <script src="common.js?v=8"></script>
 <script>
-var KEY = '', META = null, SEL = { unit: '', dept: '', reason: '', io: '' };
+var KEY = '', META = null, SEL = { unit: '', dept: '', reason: '', io: '', admDay: '前一天' };
 var $ = function (id) { return document.getElementById(id); };
 function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
 function pcPost(action, data, done) {   // 寫入為 no-cors，之後以 rid 回查結果
@@ -98,7 +103,8 @@ function chips(id, list, key) {
   $(id).innerHTML = list.map(function (v) { return '<button type="button" class="chip' + (SEL[key] === v ? ' on' : '') + '" data-k="' + key + '" data-v="' + esc(v) + '">' + esc(v) + '</button>'; }).join('');
 }
 function draw() {
-  chips('unit', META.units, 'unit'); chips('dept', META.depts, 'dept'); chips('io', ['住院', '門診'], 'io');
+  chips('unit', META.units, 'unit'); chips('dept', META.depts, 'dept'); chips('io', ['住院', '門診'], 'io'); chips('admDay', ['前一天', '手術當天'], 'admDay');
+  $('admBox').style.display = SEL.reason === '太晚住院' ? '' : 'none';
   var h = '', hint = { A: '病人前一天不在院', B: '病人前一天已住院，但沒完成', E: '急診' };
   ['A', 'B', 'E'].forEach(function (t) {
     h += '<div class="tier">' + hint[t] + '</div><div class="chips">' + META.reasons.filter(function (x) { return x[0] === t; }).map(function (x) {
@@ -120,14 +126,16 @@ function say(html) { $('msg').innerHTML = html; }
 function save() {
   var d = { date: $('date').value, mrn: $('mrn').value.trim(), dept: SEL.dept, reason: SEL.reason, io: SEL.io, unit: SEL.unit, note: $('note').value.trim() };
   var auto = d.reason === '門診手術' || d.reason === '當日入院';
-  var miss = !d.date ? '手術日' : !d.unit ? '登記單位' : !/^\d{6,7}$/.test(d.mrn) ? '病歷號（6–7 位數字）' : !d.dept ? '科別' : !d.reason ? '原因' : (!auto && !d.io) ? '門診或住院' : (d.reason === '其他' && !d.note) ? '補充說明' : '';
+  var late = d.reason === '太晚住院', at = $('admTime').value;
+  if (late && at) d.note = '住院時間 ' + SEL.admDay + ' ' + at + (d.note ? '；' + d.note : '');
+  var miss = (late && !at) ? '實際住院時間' : !d.date ? '手術日' : !d.unit ? '登記單位' : !/^\d{6,7}$/.test(d.mrn) ? '病歷號（6–7 位數字）' : !d.dept ? '科別' : !d.reason ? '原因' : (!auto && !d.io) ? '門診或住院' : (d.reason === '其他' && !d.note) ? '補充說明' : '';
   if (miss) { say('<span class="err">請填：' + miss + '</span>'); return; }
   $('go').disabled = true; say('登記中…');
   pcPost('pcAdd', d, function (r) {
     $('go').disabled = false;
     if (!r || !r.ok) { say('<span class="err">' + esc((r && r.error) || '登記失敗') + '</span>'); return; }
     say('<span class="okm">✓ 已登記（病歷號末三碼 ' + esc(d.mrn.slice(-3)) + '）。可以繼續登記下一位。</span>');
-    $('mrn').value = ''; $('note').value = ''; SEL.dept = ''; SEL.reason = ''; SEL.io = ''; draw(); loadDay(); $('mrn').focus();
+    $('mrn').value = ''; $('note').value = ''; $('admTime').value = ''; SEL.admDay = '前一天'; SEL.dept = ''; SEL.reason = ''; SEL.io = ''; draw(); loadDay(); $('mrn').focus();
   });
 }
 function loadDay() {
