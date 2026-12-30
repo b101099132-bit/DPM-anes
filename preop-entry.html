@@ -37,7 +37,7 @@
 
   <div id="main" style="display:none">
     <div class="card">
-      <div class="muted" style="margin-bottom:10px">手術當天才完成麻醉諮詢的病人，一位登記一筆。<b>不用填醫師。</b></div>
+      <div class="muted" style="margin-bottom:10px">手術當天才完成麻醉諮詢的病人，一位登記一筆。<b>不用填醫師。</b>別人已經登記過的病人再登一次也沒關係，系統會問您要不要修改。</div>
       <label class="f">手術日</label>
       <input type="date" id="date" onchange="loadDay()">
       <label class="f">登記單位</label>
@@ -146,14 +146,25 @@ function save() {
   if (late && at) d.note = '住院時間 ' + SEL.admDay + ' ' + at + (d.note ? '；' + d.note : '');
   var miss = (late && !at) ? '實際住院時間' : !d.date ? '手術日' : !d.unit ? '登記單位' : !/^\d{6,7}$/.test(d.mrn) ? '病歷號（6–7 位數字）' : !d.dept ? '科別' : !d.reason ? '原因' : (!auto && !d.io) ? '門診或住院' : (d.reason === '其他' && !d.note) ? '補充說明' : '';
   if (miss) { say('<span class="err">請填：' + miss + '</span>'); return; }
-  $('go').disabled = true; say('登記中…');
+  send(d);
+}
+function send(d) {
+  $('go').disabled = true; say(d.update ? '修改中…' : '登記中…');
   api('pcAdd', d, function (r) {
     $('go').disabled = false;
+    if (r && r.dup && r.existing) {   // 這位病人今天已經有人登記過：先給看原本的內容，確認才修改
+      var e = r.existing, was = [e.dept, e.io, e.reason].concat(e.note ? [e.note] : []).join('｜'), now = [d.dept, (d.reason === '門診手術' ? '門診' : d.reason === '當日入院' ? '住院' : d.io), d.reason].concat(d.note ? [d.note] : []).join('｜');
+      if (was === now) { say('<span class="okm">✓ 這位病人（末三碼 ' + esc(d.mrn.slice(-3)) + '）已經由' + esc(e.unit) + '登記過，內容相同，不用再登。</span>'); clearForm(); return; }
+      if (confirm('這位病人（病歷號末三碼 ' + d.mrn.slice(-3) + '）今天已經登記過：\n\n原本：' + was + '\n（' + e.unit + ' ' + e.time.slice(5) + '）\n\n您填的：' + now + '\n\n按「確定」＝改成您填的內容（原本的內容會留底）\n按「取消」＝保留原本的登記')) { d.update = 1; send(d); }
+      else say('已保留原本的登記，沒有修改。');
+      return;
+    }
     if (!r || !r.ok) { say('<span class="err">' + esc((r && r.error) || '登記失敗') + '</span>'); return; }
-    say('<span class="okm">✓ 已登記（病歷號末三碼 ' + esc(d.mrn.slice(-3)) + '）。可以繼續登記下一位。</span>');
-    $('mrn').value = ''; $('note').value = ''; $('admTime').value = ''; SEL.admDay = '前一天'; SEL.dept = ''; SEL.reason = ''; SEL.io = ''; draw(); loadDay(); $('mrn').focus();
+    say('<span class="okm">✓ ' + (r.updated ? '已修改' : '已登記') + '（病歷號末三碼 ' + esc(d.mrn.slice(-3)) + '）。可以繼續登記下一位。</span>');
+    clearForm();
   });
 }
+function clearForm() { $('mrn').value = ''; $('note').value = ''; $('admTime').value = ''; SEL.admDay = '前一天'; SEL.dept = ''; SEL.reason = ''; SEL.io = ''; draw(); loadDay(); $('mrn').focus(); }
 function loadDay() {
   var date = $('date').value; if (!date) return;
   $('dayTitle').textContent = date + ' 已登記';
@@ -161,7 +172,7 @@ function loadDay() {
     if (!r || !r.ok) { $('dayList').innerHTML = '<span class="err">' + esc((r && r.error) || '讀取失敗') + '</span>'; return; }
     $('dayTitle').textContent = date + ' 已登記 ' + r.rows.length + ' 筆';
     $('dayList').innerHTML = r.rows.length ? r.rows.map(function (x) {
-      return '<div class="row"><div><b>…' + esc(x.mrn3) + '</b>　' + esc(x.dept) + '　' + esc(x.io) + '<br><span class="muted">' + esc(x.reason) + (x.note ? '（' + esc(x.note) + '）' : '') + '　' + esc(x.unit) + '</span></div>' +
+      return '<div class="row"><div><b>…' + esc(x.mrn3) + '</b>　' + esc(x.dept) + '　' + esc(x.io) + '<br><span class="muted">' + esc(x.reason) + (x.note ? '（' + esc(x.note) + '）' : '') + '　' + esc(x.unit) + (x.modUnit ? '（' + esc(x.modUnit) + ' ' + esc(x.modTime.slice(11)) + ' 修改）' : '') + '</span></div>' +
         (x.mine ? '<button onclick="del(\'' + esc(x.id) + '\',\'' + esc(x.mrn3) + '\')">刪除</button>' : '') + '</div>'; }).join('') : '這一天還沒有登記。';
   });
 }

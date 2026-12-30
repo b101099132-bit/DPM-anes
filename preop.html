@@ -94,7 +94,7 @@
     </div>
 
     <div class="card adminonly" id="qrCard" style="display:none">
-      <h2>登記頁 QR code（給恢復室、諮詢室同仁）</h2>
+      <h2>登記頁 QR code（給恢復室、諮詢室同仁與開刀房麻醉護理師）</h2>
       <div class="note">掃過一次，手機或電腦就會記住金鑰，之後直接開登記頁即可。這個金鑰只能登記和看當天清單（病歷號只顯示末三碼），看不到報表。</div>
       <div class="qr"><div id="qr"></div><div><b>麻醉諮詢當日補做登記</b><br><span class="muted">手術當天才完成麻醉諮詢的病人，一位登記一筆，不用填醫師</span>
         <div class="bar" style="margin-top:8px"><button class="ghost" onclick="downloadQr()">下載圖檔（PNG）</button> <button class="ghost" onclick="copyUrl()">複製登記網址</button></div></div></div>
@@ -115,7 +115,7 @@
 <script src="common.js?v=8"></script>
 <script>
 var CODE = getPasscode(), D = null, CH = {}, PERIOD = [];
-var R = { day: 0, dept: 1, io: 2, tier: 3, reason: 4, id: 5, mrn: 6, note: 7, unit: 8, time: 9, src: 10, voided: 11, orig: 12, oldDoc: 13, duty: 14 };
+var R = { day: 0, dept: 1, io: 2, tier: 3, reason: 4, id: 5, mrn: 6, note: 7, unit: 8, time: 9, src: 10, voided: 11, orig: 12, oldDoc: 13, duty: 14, modUnit: 15, modTime: 16, before: 17 };
 var TCOL = { A: '#2f7dc1', B: '#d9822b', E: '#8a97a5' };
 var MCOL = ['#2f7dc1', '#d9822b', '#3a9d6e', '#8e5bb5', '#c9534f', '#1a9aa0', '#b08a1e', '#6b7785', '#d46a9c', '#4d6fd0', '#7fae3b', '#a0623a'];
 var $ = function (id) { return document.getElementById(id); };
@@ -277,7 +277,7 @@ function renderRecs() {
   $('recTable').innerHTML = '<tr><th>手術日</th><th>病歷號</th><th>科別</th><th>門／住</th><th>分層</th><th>原因</th><th>補充說明</th><th>責任醫師<br>（前一天值班）</th><th>登記</th><th></th></tr>' + list.slice(0, MAX).map(function (x) {
     var v = x[R.voided] === '是';
     return '<tr' + (v ? ' class="void"' : '') + '><td>' + esc(x[R.day]) + '</td><td>' + esc(x[R.mrn]) + '</td><td>' + esc(x[R.dept]) + '</td><td>' + esc(x[R.io]) + '</td><td><span class="tag' + x[R.tier] + '">' + (x[R.tier] === 'E' ? '急' : x[R.tier]) + '</span></td><td>' + esc(x[R.reason]) +
-      '</td><td class="t">' + esc(x[R.note]) + (x[R.orig] ? '<div class="muted">原表：' + esc(x[R.orig]) + (x[R.oldDoc] ? '｜當日補做 ' + esc(x[R.oldDoc]) : '') + '</div>' : '') + '</td><td>' + esc(x[R.duty]) + '</td><td class="muted">' + esc(x[R.src] === '舊資料匯入' ? '舊資料' : x[R.unit] + ' ' + x[R.time].slice(5)) +
+      '</td><td class="t">' + esc(x[R.note]) + (x[R.orig] ? '<div class="muted">原表：' + esc(x[R.orig]) + (x[R.oldDoc] ? '｜當日補做 ' + esc(x[R.oldDoc]) : '') + '</div>' : '') + (x[R.modUnit] ? '<div class="muted">' + esc(x[R.modUnit]) + ' ' + esc(x[R.modTime].slice(5)) + ' 修改；修改前：' + esc(x[R.before]).replace(/\n/g, '<br>') + '</div>' : '') + '</td><td>' + esc(x[R.duty]) + '</td><td class="muted">' + esc(x[R.src] === '舊資料匯入' ? '舊資料' : x[R.unit] + ' ' + x[R.time].slice(5)) +
       '</td><td><button class="small ghost" onclick="voidRec(\'' + esc(x[R.id]) + '\',' + (v ? 1 : 0) + ')">' + (v ? '復原' : '作廢') + '</button></td></tr>'; }).join('');
 }
 function voidRec(id, undo) {
@@ -286,9 +286,9 @@ function voidRec(id, undo) {
   pcPost('pcVoid', undo ? { id: id, undo: 1 } : { id: id }, function (r) { load(r && r.ok ? (undo ? '已復原' : '已作廢') : '<span class="err">' + esc((r && r.error) || '失敗') + '</span>'); });
 }
 function csv() {
-  var head = ['手術日', '病歷號', '科別', '門診或住院', '分層', '原因', '補充說明', '責任醫師(前一天值班)', '登記單位', '登記時間', '來源', '作廢', '原始原因', '當日補做醫師(舊表)'];
+  var head = ['手術日', '病歷號', '科別', '門診或住院', '分層', '原因', '補充說明', '責任醫師(前一天值班)', '登記單位', '登記時間', '來源', '作廢', '原始原因', '當日補做醫師(舊表)', '修改單位', '修改時間', '修改前'];
   var q = function (s) { return '"' + String(s == null ? '' : s).replace(/"/g, '""') + '"'; };
-  var body = recList().map(function (x) { return [x[R.day], x[R.mrn], x[R.dept], x[R.io], D.tiers[x[R.tier]] || x[R.tier], x[R.reason], x[R.note], x[R.duty], x[R.unit], x[R.time], x[R.src], x[R.voided], x[R.orig], x[R.oldDoc]].map(q).join(','); });
+  var body = recList().map(function (x) { return [x[R.day], x[R.mrn], x[R.dept], x[R.io], D.tiers[x[R.tier]] || x[R.tier], x[R.reason], x[R.note], x[R.duty], x[R.unit], x[R.time], x[R.src], x[R.voided], x[R.orig], x[R.oldDoc], x[R.modUnit], x[R.modTime], x[R.before]].map(q).join(','); });
   saveBlob(new Blob(['\ufeff' + head.map(q).join(',') + '\r\n' + body.join('\r\n')], { type: 'text/csv' }), '麻醉諮詢當日補做_' + $('mFrom').value.replace('/', '') + '-' + $('mTo').value.replace('/', '') + '.csv');
 }
 function entryUrl() { return location.href.replace(/[#?].*$/, '').replace(/[^\/]*$/, '') + 'preop-entry.html#k=' + encodeURIComponent(D.staffKey); }
@@ -312,7 +312,7 @@ function downloadQr() {
     var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, cv.width, cv.height); g.fillStyle = '#000';
     for (var r = 0; r < n; r++) for (var c = 0; c < n; c++) if (q.isDark(r, c)) g.fillRect(m + c * cell, m + r * cell, cell, cell);
     g.textAlign = 'center'; g.font = 'bold 32px "Microsoft JhengHei", sans-serif'; g.fillText('麻醉諮詢當日補做登記', w / 2, w + 18);
-    g.font = '22px "Microsoft JhengHei", sans-serif'; g.fillStyle = '#555'; g.fillText('僅限恢復室、諮詢室同仁使用', w / 2, w + 58);
+    g.font = '22px "Microsoft JhengHei", sans-serif'; g.fillStyle = '#555'; g.fillText('僅限麻醉部同仁使用', w / 2, w + 58);
     cv.toBlob(function (b) { saveBlob(b, '麻醉諮詢當日補做-登記QRcode.png'); }, 'image/png');
   } catch (e) { alert('圖檔產生失敗：' + e); }
 }
