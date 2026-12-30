@@ -86,18 +86,34 @@ function pcPost(action, data, done) {   // 寫入為 no-cors，之後以 rid 回
   fetch(API_URL, { method: 'POST', mode: 'no-cors', body: new URLSearchParams({ action: action, k: KEY, rid: rid, data: JSON.stringify(data) }) })
     .then(function () { setTimeout(poll, 800); }, function () { done({ ok: false, error: '連線失敗，請再試一次' }); });
 }
+var GAS = !!(window.google && google.script && google.script.run);   // true＝這一頁是由 Google 直接提供的（院內電腦用）
+/* 讀寫共用入口：Google 提供的頁面走 google.script.run；GitHub 的頁面讀取走 JSONP、寫入走 POST */
+function api(action, data, done) {
+  var write = action === 'pcAdd' || action === 'pcVoid';
+  if (GAS) {
+    var p = { k: KEY }; if (write) p.data = JSON.stringify(data); else Object.keys(data).forEach(function (x) { p[x] = data[x]; });
+    google.script.run.withSuccessHandler(function (r) { done(r); }).withFailureHandler(function (e) { done({ ok: false, error: '連線失敗，請再試一次（' + ((e && e.message) || e) + '）' }); }).pcRun(action, p);
+    return;
+  }
+  if (write) return pcPost(action, data, done);
+  var q = { action: action, k: KEY }; Object.keys(data).forEach(function (x) { q[x] = data[x]; });
+  jsonp(q, done, function () { done({ ok: false, error: '連線失敗，請重新整理' }); });
+}
 (function init() {
-  var m = /[#&]k=([^&]+)/.exec(location.hash || '');
-  try { if (m) { KEY = decodeURIComponent(m[1]); localStorage.setItem('pc_staff_key', KEY); history.replaceState(null, '', location.pathname); } else KEY = localStorage.getItem('pc_staff_key') || ''; } catch (e) { if (m) KEY = decodeURIComponent(m[1]); }
-  if (!KEY) { $('gate').innerHTML = '<span class="err">請先掃描登記 QR code</span><br>掃過一次，這台手機或電腦就會記住，之後直接開這一頁即可。'; return; }
-  jsonp({ action: 'pcMeta', k: KEY }, function (r) {
-    if (!r || !r.ok) { try { localStorage.removeItem('pc_staff_key'); } catch (e) {} $('gate').innerHTML = '<span class="err">' + esc((r && r.error) || '讀取失敗') + '</span><br>請重新掃描登記 QR code。'; return; }
+  if (GAS) KEY = (window.PC_BOOT && PC_BOOT.k) || '';
+  else {
+    var m = /[#&]k=([^&]+)/.exec(location.hash || '');
+    try { if (m) { KEY = decodeURIComponent(m[1]); localStorage.setItem('pc_staff_key', KEY); history.replaceState(null, '', location.pathname); } else KEY = localStorage.getItem('pc_staff_key') || ''; } catch (e) { if (m) KEY = decodeURIComponent(m[1]); }
+  }
+  if (!KEY) { $('gate').innerHTML = GAS ? '<span class="err">網址不完整</span><br>請用管理員提供的完整登記網址開啟（加到我的最愛的那一個）。' : '<span class="err">請先掃描登記 QR code</span><br>掃過一次，這台手機或電腦就會記住，之後直接開這一頁即可。'; return; }
+  api('pcMeta', {}, function (r) {
+    if (!r || !r.ok) { try { if (!GAS) localStorage.removeItem('pc_staff_key'); } catch (e) {} $('gate').innerHTML = '<span class="err">' + esc((r && r.error) || '讀取失敗') + '</span><br>' + (GAS ? '請向管理員確認登記網址。' : '請重新掃描登記 QR code。'); return; }
     META = r; $('gate').style.display = 'none'; $('main').style.display = '';
     $('date').value = r.today; $('date').max = r.today;
     try { SEL.unit = localStorage.getItem('pc_unit') || ''; } catch (e) {}
     if (r.units.indexOf(SEL.unit) < 0) SEL.unit = '';
     draw(); loadDay();
-  }, function () { $('gate').innerHTML = '<span class="err">連線失敗，請重新整理</span>'; });
+  });
 })();
 function chips(id, list, key) {
   $(id).innerHTML = list.map(function (v) { return '<button type="button" class="chip' + (SEL[key] === v ? ' on' : '') + '" data-k="' + key + '" data-v="' + esc(v) + '">' + esc(v) + '</button>'; }).join('');
@@ -131,7 +147,7 @@ function save() {
   var miss = (late && !at) ? '實際住院時間' : !d.date ? '手術日' : !d.unit ? '登記單位' : !/^\d{6,7}$/.test(d.mrn) ? '病歷號（6–7 位數字）' : !d.dept ? '科別' : !d.reason ? '原因' : (!auto && !d.io) ? '門診或住院' : (d.reason === '其他' && !d.note) ? '補充說明' : '';
   if (miss) { say('<span class="err">請填：' + miss + '</span>'); return; }
   $('go').disabled = true; say('登記中…');
-  pcPost('pcAdd', d, function (r) {
+  api('pcAdd', d, function (r) {
     $('go').disabled = false;
     if (!r || !r.ok) { say('<span class="err">' + esc((r && r.error) || '登記失敗') + '</span>'); return; }
     say('<span class="okm">✓ 已登記（病歷號末三碼 ' + esc(d.mrn.slice(-3)) + '）。可以繼續登記下一位。</span>');
@@ -141,17 +157,17 @@ function save() {
 function loadDay() {
   var date = $('date').value; if (!date) return;
   $('dayTitle').textContent = date + ' 已登記';
-  jsonp({ action: 'pcDay', k: KEY, date: date }, function (r) {
+  api('pcDay', { date: date }, function (r) {
     if (!r || !r.ok) { $('dayList').innerHTML = '<span class="err">' + esc((r && r.error) || '讀取失敗') + '</span>'; return; }
     $('dayTitle').textContent = date + ' 已登記 ' + r.rows.length + ' 筆';
     $('dayList').innerHTML = r.rows.length ? r.rows.map(function (x) {
       return '<div class="row"><div><b>…' + esc(x.mrn3) + '</b>　' + esc(x.dept) + '　' + esc(x.io) + '<br><span class="muted">' + esc(x.reason) + (x.note ? '（' + esc(x.note) + '）' : '') + '　' + esc(x.unit) + '</span></div>' +
         (x.mine ? '<button onclick="del(\'' + esc(x.id) + '\',\'' + esc(x.mrn3) + '\')">刪除</button>' : '') + '</div>'; }).join('') : '這一天還沒有登記。';
-  }, function () { $('dayList').innerHTML = '<span class="err">連線失敗</span>'; });
+  });
 }
 function del(id, mrn3) {
   if (!confirm('刪除這筆登記（病歷號末三碼 ' + mrn3 + '）？')) return;
-  pcPost('pcVoid', { id: id }, function (r) { if (!r || !r.ok) alert((r && r.error) || '刪除失敗'); loadDay(); });
+  api('pcVoid', { id: id }, function (r) { if (!r || !r.ok) alert((r && r.error) || '刪除失敗'); loadDay(); });
 }
 </script>
 </body>

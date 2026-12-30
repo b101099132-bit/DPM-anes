@@ -98,6 +98,8 @@
       <div class="note">掃過一次，手機或電腦就會記住金鑰，之後直接開登記頁即可。這個金鑰只能登記和看當天清單（病歷號只顯示末三碼），看不到報表。</div>
       <div class="qr"><div id="qr"></div><div><b>麻醉諮詢當日補做登記</b><br><span class="muted">手術當天才完成麻醉諮詢的病人，一位登記一筆，不用填醫師</span>
         <div class="bar" style="margin-top:8px"><button class="ghost" onclick="downloadQr()">下載圖檔（PNG）</button> <button class="ghost" onclick="copyUrl()">複製登記網址</button></div></div></div>
+      <div style="margin-top:12px;border-top:1px solid #e3ecf3;padding-top:10px"><b>院內電腦用的登記網址</b>　<span class="muted">醫院網路擋 GitHub，院內電腦請用這個（由 Google 直接提供，功能相同）。開啟後加到我的最愛。</span>
+        <div class="bar" style="margin-top:6px"><code id="gasUrl" style="word-break:break-all;white-space:normal;font-size:.8rem"></code> <button class="ghost" onclick="copyGas()">複製院內電腦用網址</button></div></div>
     </div>
 
     <div class="card adminonly" id="impCard" style="display:none">
@@ -290,7 +292,15 @@ function csv() {
   saveBlob(new Blob(['\ufeff' + head.map(q).join(',') + '\r\n' + body.join('\r\n')], { type: 'text/csv' }), '麻醉諮詢當日補做_' + $('mFrom').value.replace('/', '') + '-' + $('mTo').value.replace('/', '') + '.csv');
 }
 function entryUrl() { return location.href.replace(/[#?].*$/, '').replace(/[^\/]*$/, '') + 'preop-entry.html#k=' + encodeURIComponent(D.staffKey); }
-function drawQr() { try { var q = qrcode(0, 'M'); q.addData(entryUrl()); q.make(); $('qr').innerHTML = q.createSvgTag(4, 0); } catch (e) { $('qr').innerHTML = '<span class="err">QR 產生失敗</span>'; } }
+function gasEntryUrl() { return API_URL + '?page=preop-entry&k=' + encodeURIComponent(D.staffKey); }   // API_URL＝後端 /exec 網址（config.js）
+function copyGas() {
+  var u = gasEntryUrl(); if (!u) { alert('取不到網址，請重新整理'); return; }
+  var done = function () { setStatus('已複製院內電腦用的登記網址（含登記金鑰，請只給恢復室、諮詢室同仁）'); };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(done, function () { prompt('請手動複製：', u); }); else prompt('請手動複製：', u);
+}
+function drawQr() {
+  $('gasUrl').textContent = gasEntryUrl() || '（取不到網址）';
+  try { var q = qrcode(0, 'M'); q.addData(entryUrl()); q.make(); $('qr').innerHTML = q.createSvgTag(4, 0); } catch (e) { $('qr').innerHTML = '<span class="err">QR 產生失敗</span>'; } }
 function copyUrl() {
   var u = entryUrl(), done = function () { setStatus('已複製登記網址（含登記金鑰，請只傳給恢復室、諮詢室同仁）'); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(u).then(done, function () { prompt('請手動複製登記網址：', u); }); else prompt('請手動複製登記網址：', u);
