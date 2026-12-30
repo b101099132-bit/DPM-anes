@@ -15,7 +15,7 @@
   .card h2 { font-size: 1.05rem; color: #1a5e9e; margin: 0 0 12px; border-left: 4px solid #1a5e9e; padding-left: 8px; }
   .bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 10px; font-size: .9rem; }
   select, input { font: inherit; font-size: .88rem; padding: 4px 6px; border: 1px solid #bcd; border-radius: 6px; }
-  input.den { width: 70px; text-align: right; }
+  input.den { width: 62px; text-align: right; }
   button { font: inherit; font-size: .88rem; padding: 5px 12px; border: 0; border-radius: 6px; background: #1a5e9e; color: #fff; cursor: pointer; }
   button.ghost { background: #eef4fa; color: #1a5e9e; } button.small { padding: 2px 8px; font-size: .8rem; }
   table { border-collapse: collapse; width: 100%; font-size: .86rem; }
@@ -109,8 +109,8 @@
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js"></script>
-<script src="config.js?v=7"></script>
-<script src="common.js?v=7"></script>
+<script src="config.js?v=8"></script>
+<script src="common.js?v=8"></script>
 <script>
 var CODE = getPasscode(), D = null, CH = {}, PERIOD = [];
 var R = { day: 0, dept: 1, io: 2, tier: 3, reason: 4, id: 5, mrn: 6, note: 7, unit: 8, time: 9, src: 10, voided: 11, orig: 12, oldDoc: 13, duty: 14 };
@@ -163,31 +163,35 @@ function render() {
   var rows = liveRows().filter(inPeriod), use = rows.filter(counted);
   var by = function (list, f) { var o = {}; list.forEach(function (x) { var k = f(x); o[k] = (o[k] || 0) + 1; }); return o; };
   var nE = rows.filter(function (x) { return x[R.tier] === 'E'; }).length, nA = rows.filter(function (x) { return x[R.tier] === 'A'; }).length, nB = rows.filter(function (x) { return x[R.tier] === 'B'; }).length;
-  var den = 0, denMiss = []; PERIOD.forEach(function (m) { if (D.denoms[m] > 0) den += D.denoms[m]; else denMiss.push(m); });
+  var den = 0, tot = 0, erSum = 0, denMiss = [], erMiss = [];
+  PERIOD.forEach(function (m) { var o = denOf(m); if (!o.d) { denMiss.push(m); return; } den += o.d; tot += o.t; if (o.noEr) erMiss.push(m); else if (!incE) erSum += o.e; });
   var ratio = denMiss.length ? null : use.length / den * 100;
-  $('scopeNote').innerHTML = '統計期間 ' + esc(from) + (from !== to ? '–' + esc(to) : '') + '。當日補做＝手術當天才完成麻醉諮詢的件數' + (incE ? '（含急診，與 2026-12-16 術管會報告的算法相同）' : '（不含急診；急診 ' + nE + ' 件另列）') +
-    '；比例＝當日補做件數 ÷ 麻醉總量。評鑑標準 ' + D.std + '%。';
+  $('scopeNote').innerHTML = '統計期間 ' + esc(from) + (from !== to ? '–' + esc(to) : '') + '。當日補做＝手術當天才完成麻醉諮詢的件數' + (incE ? '（含急診，與 2026-12-16 術管會報告的算法相同）' : '（不含急診；當日補做的急診 ' + nE + ' 件另列）') +
+    '；比例＝當日補做件數 ÷ ' + (incE ? '麻醉總量' : '常規麻醉量（麻醉總量－急診麻醉件數）') + '。評鑑標準 ' + D.std + '%。' +
+    (!incE && erMiss.length ? '<br><b>＊' + esc(erMiss.join('、')) + ' 月報還沒填「急診麻醉件數」，這些月份的分母暫用麻醉總量（含急診），比例會偏低。</b>' : '');
   $('kpis').innerHTML =
     '<div class="kpi"><div class="k">當日補做件數</div><div class="v">' + use.length + '</div><div class="s">門診 ' + use.filter(function (x) { return x[R.io] === '門診'; }).length + '　住院 ' + use.filter(function (x) { return x[R.io] === '住院'; }).length + '</div></div>' +
-    '<div class="kpi"><div class="k">當日補做比例</div><div class="v ' + (ratio === null ? '' : ratio > D.std ? 'hi' : 'good') + '">' + (ratio === null ? '—' : ratio.toFixed(1) + '%') + '</div><div class="s">' + (ratio === null ? '缺麻醉總量：' + esc(denMiss.join('、')) : '麻醉總量 ' + den + '；標準 ' + D.std + '%') + '</div></div>' +
+    '<div class="kpi"><div class="k">當日補做比例</div><div class="v ' + (ratio === null ? '' : ratio > D.std ? 'hi' : 'good') + '">' + (ratio === null ? '—' : ratio.toFixed(1) + '%') + '</div><div class="s">' + (ratio === null ? '缺麻醉總量：' + esc(denMiss.join('、')) : (incE ? '麻醉總量 ' + den : '分母 ' + den + (erSum ? '（總量 ' + tot + '－急診 ' + erSum + '）' : '') + (erMiss.length ? '＊' : '')) + '；標準 ' + D.std + '%') + '</div></div>' +
     '<div class="kpi"><div class="k"><span class="tagA">A</span> 病人前一天不在院</div><div class="v">' + nA + '</div><div class="s">門診手術、當日入院｜占 ' + pct(nA, use.length) + '</div></div>' +
-    '<div class="kpi"><div class="k"><span class="tagB">B</span> 病人在院但未完成</div><div class="v">' + nB + '</div><div class="s">占 ' + pct(nB, use.length) + (den && !denMiss.length ? '｜占麻醉總量 ' + pct(nB, den) : '') + '</div></div>' +
+    '<div class="kpi"><div class="k"><span class="tagB">B</span> 病人在院但未完成</div><div class="v">' + nB + '</div><div class="s">占 ' + pct(nB, use.length) + (den && !denMiss.length ? '｜占分母 ' + pct(nB, den) : '') + '</div></div>' +
     '<div class="kpi"><div class="k"><span class="tagE">急</span> 急診手術</div><div class="v">' + nE + '</div><div class="s">' + (incE ? '已列入計算' : '不列入計算') + '</div></div>';
 
   // ---- 每月
-  var mt = '<tr><th>月份</th><th class="num">麻醉總量</th><th class="num">當日補做</th><th class="num">比例</th><th class="num">門診</th><th class="num">住院</th><th class="num">A 不在院</th><th class="num">B 在院未完成</th><th class="num">急診</th></tr>';
+  var mt = '<tr><th>月份</th><th class="num">麻醉總量</th><th class="num">急診麻醉件數</th><th class="num">分母</th><th class="num">當日補做</th><th class="num">比例</th><th class="num">門診</th><th class="num">住院</th><th class="num">A 不在院</th><th class="num">B 在院未完成</th><th class="num">急診補做</th></tr>';
   var mData = PERIOD.map(function (m) {
     var mr = rows.filter(function (x) { return roc(x[R.day]) === m; }), mu = mr.filter(counted), t = function (k) { return mr.filter(function (x) { return x[R.tier] === k; }).length; };
-    return { m: m, den: D.denoms[m] || 0, n: mu.length, opd: mu.filter(function (x) { return x[R.io] === '門診'; }).length, ipd: mu.filter(function (x) { return x[R.io] === '住院'; }).length, A: t('A'), B: t('B'), E: t('E') };
+    var dn = denOf(m);
+    return { m: m, den: dn.d, tot: dn.t, er: dn.e, noEr: dn.noEr, n: mu.length, opd: mu.filter(function (x) { return x[R.io] === '門診'; }).length, ipd: mu.filter(function (x) { return x[R.io] === '住院'; }).length, A: t('A'), B: t('B'), E: t('E') };
   });
   mData.forEach(function (o) {
     var r = o.den ? o.n / o.den * 100 : null;
-    mt += '<tr><td>' + o.m + '</td><td class="num"><input class="den noprint" id="den_' + o.m.replace('/', '_') + '" value="' + (o.den || '') + '" inputmode="numeric"><span class="printonly" style="display:none">' + (o.den || '') + '</span> <button class="small ghost noprint" onclick="saveDen(\'' + o.m + '\')">存</button></td><td class="num">' + o.n +
+    mt += '<tr><td>' + o.m + '</td><td class="num">' + (o.tot || '<span class="muted">未填</span>') + '</td><td class="num">' + (o.tot ? '<input class="den noprint" id="er_' + o.m.replace('/', '_') + '" value="' + (o.er === undefined ? '' : o.er) + '" inputmode="numeric" placeholder="未填"> <button class="small ghost noprint" onclick="saveEr(\'' + o.m + '\')">存</button><span class="printonly" style="display:none">' + (o.er === undefined ? '未填' : o.er) + '</span>' : '<span class="muted">未填</span>') + '</td><td class="num">' + (o.den ? o.den + (o.noEr && !incE ? '＊' : '') : '—') + '</td><td class="num">' + o.n +
       '</td><td class="num' + (r !== null && r > D.std ? ' hi' : '') + '">' + (r === null ? '—' : r.toFixed(1) + '%') + '</td><td class="num">' + o.opd + '</td><td class="num">' + o.ipd + '</td><td class="num">' + o.A + '</td><td class="num">' + o.B + '</td><td class="num">' + o.E + '</td></tr>';
   });
-  mt += '<tr class="sum"><td>合計</td><td class="num">' + (denMiss.length ? '—' : den) + '</td><td class="num">' + use.length + '</td><td class="num">' + (ratio === null ? '—' : ratio.toFixed(1) + '%') + '</td><td class="num">' + use.filter(function (x) { return x[R.io] === '門診'; }).length + '</td><td class="num">' + use.filter(function (x) { return x[R.io] === '住院'; }).length + '</td><td class="num">' + nA + '</td><td class="num">' + nB + '</td><td class="num">' + nE + '</td></tr>';
+  var erAll = PERIOD.every(function (m) { return D.er && D.er[m] !== undefined; }), erTot = 0; PERIOD.forEach(function (m) { if (D.er && D.er[m] !== undefined) erTot += D.er[m]; });
+  mt += '<tr class="sum"><td>合計</td><td class="num">' + (denMiss.length ? '—' : tot) + '</td><td class="num">' + (erAll ? erTot : '—') + '</td><td class="num">' + (denMiss.length ? '—' : den + (erMiss.length && !incE ? '＊' : '')) + '</td><td class="num">' + use.length + '</td><td class="num">' + (ratio === null ? '—' : ratio.toFixed(1) + '%') + '</td><td class="num">' + use.filter(function (x) { return x[R.io] === '門診'; }).length + '</td><td class="num">' + use.filter(function (x) { return x[R.io] === '住院'; }).length + '</td><td class="num">' + nA + '</td><td class="num">' + nB + '</td><td class="num">' + nE + '</td></tr>';
   $('monthTable').innerHTML = mt;
-  $('denHint').textContent = '麻醉總量每月月底填一次（115/01–10 取自 2026-12-16 術管會資料）。改完按「存」。';
+  $('denHint').textContent = '麻醉總量、急診麻醉件數來自總院月報（月報填報頁每月填一次）；舊月份的急診麻醉件數請直接在這張表補填後按「存」。分母＝' + (incE ? '麻醉總量。' : '麻醉總量－急診麻醉件數；標＊的月份還沒填急診件數，分母暫用麻醉總量。');
   var ds = [{ type: 'bar', label: 'A 病人前一天不在院', data: mData.map(function (o) { return o.A; }), backgroundColor: TCOL.A, stack: 's', yAxisID: 'y', order: 2 },
     { type: 'bar', label: 'B 病人在院但未完成', data: mData.map(function (o) { return o.B; }), backgroundColor: TCOL.B, stack: 's', yAxisID: 'y', order: 2 }];
   if (incE) ds.push({ type: 'bar', label: '急診手術', data: mData.map(function (o) { return o.E; }), backgroundColor: TCOL.E, stack: 's', yAxisID: 'y', order: 2 });
@@ -237,11 +241,18 @@ function chart(id, cfg) {
 }
 function saveBlob(blob, name) { var a = document.createElement('a'); a.download = name; a.href = URL.createObjectURL(blob); document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000); }
 function png(id, name) { CH[id].canvas.toBlob(function (b) { saveBlob(b, name + '_' + $('mFrom').value.replace('/', '') + '-' + $('mTo').value.replace('/', '') + '.png'); }, 'image/png'); }
-function saveDen(m) {
-  var v = $('den_' + m.replace('/', '_')).value.trim();
-  if (v !== '' && !(parseInt(v, 10) > 0)) { alert('麻醉總量請填正整數'); return; }
+function saveEr(m) {
+  var v = $('er_' + m.replace('/', '_')).value.trim();
+  if (v !== '' && !/^\d+$/.test(v)) { alert('急診麻醉件數請填 0 以上的整數'); return; }
   setStatus('儲存中…');
-  pcPost('pcSaveDenom', { month: m, total: v }, function (r) { load(r && r.ok ? m + ' 麻醉總量已儲存' : '<span class="err">' + esc((r && r.error) || '儲存失敗') + '</span>'); });
+  pcPost('pcSaveEr', { month: m, er: v }, function (r) { load(r && r.ok ? m + ' 急診麻醉件數已儲存' : '<span class="err">' + esc((r && r.error) || '儲存失敗') + '</span>'); });
+}
+/* 分母：含急診＝麻醉總量；不含急診＝麻醉總量－急診麻醉件數（該月沒填急診件數時暫用麻醉總量，noEr） */
+function denOf(m) {
+  var t = D.denoms[m] || 0, e = D.er ? D.er[m] : undefined;
+  if (!t) return { d: 0, t: 0, e: e };
+  if ($('incE').checked) return { d: t, t: t, e: e };
+  return e === undefined ? { d: t, t: t, e: e, noEr: true } : { d: Math.max(0, t - e), t: t, e: e };
 }
 
 /* ---------- 以下僅管理員 ---------- */

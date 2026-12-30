@@ -61,8 +61,8 @@
   </div>
 </div>
 
-<script src="config.js?v=7"></script>
-<script src="common.js?v=7"></script>
+<script src="config.js?v=8"></script>
+<script src="common.js?v=8"></script>
 <script>
 var SITE = null, UI = null, ROLE = null, CACHE = null; // CACHE: {headers, rows}
 
@@ -114,10 +114,11 @@ function buildForm() {
     html += '</div>';
   });
   if (UI.extras.length) {
-    html += '<div class="card"><h2>其他項目（不計入麻醉總數）</h2>';
+    html += '<div class="card"><h2>其他項目（不另外加進麻醉總數）</h2>';
     UI.extras.forEach(function (k) {
       html += '<div class="row"><label>' + k + '</label>' +
               '<input type="number" min="0" step="1" data-key="' + k + '"></div>';
+      if (typeof FIELD_HINT !== 'undefined' && FIELD_HINT[k]) html += '<div class="hint">' + FIELD_HINT[k] + '</div>';
     });
     html += '</div>';
   }
