@@ -76,7 +76,11 @@
         院區 <select id="fSite" onchange="renderCompare()"></select>
         年資 <select id="fYears" onchange="renderCompare()"></select>
         <label><input type="checkbox" id="fLegacy" onchange="renderCompare()"> 顯示 114 年前後測歷史題</label>
-        <button class="ghost" onclick="pptCompare()">匯出 PPT</button><span class="muted" id="pptMsg1"></span>
+      </div>
+      <div class="bar">
+        <b>匯出簡報</b>　本期 <select id="cCur" onchange="pickPrev()"></select>　對照 <select id="cPrev"></select>
+        <button onclick="pptCompare()">匯出 PPT</button><span class="muted" id="pptMsg1"></span>
+        <span class="muted">依上方的職別／院區／年資篩選匯出；沒有篩選時會多一頁「分組差異」。</span>
       </div>
       <div class="note">所有分組都顯示（本頁只有管理員看得到）。回覆人數少於 5 人的分組，人數後面標「＊」：平均值容易受單一填答影響，也較容易推測是誰填的，對外呈現前請自行斟酌。平均低於 3.5 以淡橘色標示；Δ＝最新一期減前一期有資料的期別。</div>
       <table id="cmpTable"></table>
@@ -87,10 +91,11 @@
       <div class="bar">
         期別 <select id="oWave" onchange="renderOpen()"></select>
         題目 <select id="oItem" onchange="renderOpen()"></select>
+        檢視 <select id="oView" onchange="renderOpen()"><option value="dim">依構面分類</option><option value="item">依題目（原文）</option></select>
         <label><input type="checkbox" id="oHide" checked onchange="renderOpen()"> 隱藏「無」等空白回覆</label>
-        <button class="ghost" onclick="pptOpen()">匯出 PPT</button><span class="muted" id="pptMsg2"></span>
+        <button onclick="pptOpen()">匯出 PPT（依構面）</button><span class="muted" id="pptMsg2"></span>
       </div>
-      <div class="note">此處為原文，尚未去識別化；對外呈現前請先處理，多主題回覆依處理路徑拆分。</div>
+      <div class="note">此處為原文，尚未去識別化；對外呈現前請先處理。「依構面分類」會把一則回覆依編號、分號、斷行拆成多段，再用關鍵字自動歸到各構面；自動分類不一定對，分錯的請用每段右邊的選單改，改過的結果記在這台電腦的瀏覽器，匯出 PPT 時照改過的分類。</div>
       <div id="openList"></div>
     </div>
   </div>
@@ -98,6 +103,7 @@
 
 <script src="config.js?v=8"></script>
 <script src="common.js?v=8"></script>
+<script src="staff-survey-ppt.js?v=1"></script>
 <script>
 var D = null, BG = {}, ITEM = {};
 var MIN_N = 1;   // 分組人數下限。2026-12-31 李醫師決定：管理員結果頁不再隱藏 n<5 的分組（主治醫師、安康人數本來就少）
@@ -141,8 +147,19 @@ function fillFilters() {
   opts('fRole', uniq(D.bg.map(function (r) { return r[2]; })), '全部');
   opts('fSite', uniq(D.bg.map(function (r) { return r[4]; })), '全部');
   opts('fYears', uniq(D.bg.map(function (r) { return r[3]; })), '全部');
+  var ws = D.waves.filter(function (w) { return respondents(w.code, {}) > 0; }).map(function (w) { return w.code; }).reverse();
+  document.getElementById('cCur').innerHTML = ws.map(function (c) { return '<option value="' + c + '">' + esc(ssWaveName(c)) + '（' + c + '）</option>'; }).join('');
+  pickPrev();
   opts('oWave', D.waves.filter(function (w) { return D.open.some(function (o) { return o[0] === w.code; }); }).map(function (w) { return w.code; }).reverse(), '');
   opts('oItem', D.items.filter(function (i) { return /^O/.test(i.code); }).map(function (i) { return i.code + ' ' + i.title; }), '全部題目');
+}
+
+/* 對照期預設＝本期之前、最近一期有共同題目的期別；也可以自己選 */
+function pickPrev() {
+  var cur = val('cCur'), ws = D.waves.filter(function (w) { return respondents(w.code, {}) > 0 && w.code !== cur; }).map(function (w) { return w.code; }).reverse();
+  var codes = ssCoreItems().map(function (i) { return i.code; }).filter(function (c) { return stat(cur, c).n > 0; });
+  var def = ws.filter(function (w) { return w < cur && codes.some(function (c) { return stat(w, c).n > 0; }); })[0] || '';
+  document.getElementById('cPrev').innerHTML = ws.map(function (c) { return '<option value="' + c + '"' + (c === def ? ' selected' : '') + '>' + esc(ssWaveName(c)) + '（' + c + '）</option>'; }).join('') + '<option value=""' + (def ? '' : ' selected') + '>（不對照）</option>';
 }
 
 /* ---------- 統計 ---------- */
@@ -217,137 +234,26 @@ function delta(vals) {
 function val(id) { return document.getElementById(id).value; }
 
 /* ---------- 開放意見 ---------- */
+function setDim(key, dim) { ssSetOvr(key, dim); renderOpen(); }
+function renderOpenByDim() {
+  var w = val('oWave'), it = (val('oItem') || '').split(' ')[0], segs = ssOpenSegs(w, it), h = '';
+  SS_DIMS.forEach(function (d) {
+    var list = segs.filter(function (x) { return x.dim === d[0]; }); if (!list.length) return;
+    h += '<div style="margin:12px 0 4px;font-weight:bold;color:#' + SS_DIM_COLOR[d[0]] + '">' + esc(d[1]) + '（' + list.length + '）</div>';
+    list.forEach(function (x) {
+      h += '<div class="op" style="display:flex;gap:10px;justify-content:space-between;align-items:flex-start"><div>' + esc(x.text) + '<div class="meta">' + esc(x.item) + (x.dim !== x.auto ? '　已手動改分類' : '') + '</div></div>'
+        + '<select onchange="setDim(\'' + esc(x.key) + '\',this.value)" style="flex:none">' + SS_DIMS.map(function (o) { return '<option value="' + o[0] + '"' + (o[0] === x.dim ? ' selected' : '') + '>' + esc(o[1].replace(/（.*）/, '')) + '</option>'; }).join('') + '</select></div>';
+    });
+  });
+  document.getElementById('openList').innerHTML = h ? h + '<div class="muted" style="margin-top:6px">共 ' + segs.length + ' 段</div>' : '<div class="muted">沒有資料</div>';
+}
 function renderOpen() {
+  if (val('oView') === 'dim') return renderOpenByDim();
   var w = val('oWave'), it = (val('oItem') || '').split(' ')[0], hide = document.getElementById('oHide').checked;
   var list = D.open.filter(function (o) { return o[0] === w && (!it || o[2] === it) && !(hide && /^(無|沒有|沒|無意見|none|no|n\/a|na|-|\.|。|ok)$/i.test(o[3].trim())); });
   document.getElementById('openList').innerHTML = list.length ? list.map(function (o) {
     return '<div class="op">' + esc(o[3]) + '<div class="meta">' + esc(o[2]) + '　回覆 #' + o[1] + '</div></div>';
   }).join('') + '<div class="muted" style="margin-top:6px">共 ' + list.length + ' 則</div>' : '<div class="muted">沒有資料</div>';
-}
-
-/* ---------- 匯出 PPT（照畫面上目前的篩選；簡報檔在瀏覽器裡產生，資料不外傳） ---------- */
-var PPT_FONT = '標楷體', PPT_FONT_EN = 'Calibri',   // 2026-12-31 李醫師指定：中文標楷體、英文與數字 Calibri
-    PPT_NAVY = '1A3C5E', PPT_BLUE = '1A5E9E';
-function withPptx(msgId, run) {
-  var say = function (t) { document.getElementById(msgId).textContent = t; };
-  var go = function () { try { say('產生中…'); run(function (name) { say('已下載 ' + name); }); } catch (e) { say('匯出失敗：' + e); } };
-  if (window.PptxGenJS) return go();
-  say('載入簡報元件…');
-  var sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/pptxgenjs@3.12.0/dist/pptxgen.bundle.js';
-  sc.onload = go; sc.onerror = function () { say('簡報元件載入失敗，請檢查網路後再試'); }; document.head.appendChild(sc);
-}
-function pptNew(title, lines) {
-  var pptx = new PptxGenJS(); pptx.layout = 'LAYOUT_WIDE';   // 13.33 × 7.5 吋（16:9）
-  var s = pptx.addSlide();
-  s.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 13.33, h: 0.35, fill: { color: PPT_BLUE }, line: { color: PPT_BLUE } });
-  s.addText(title, { x: 0.8, y: 2.3, w: 11.7, h: 1.2, fontFace: PPT_FONT, fontSize: 36, bold: true, color: PPT_NAVY });
-  s.addText(lines.map(function (t, i) { return { text: t, options: { breakLine: i < lines.length - 1 } }; }), { x: 0.8, y: 3.6, w: 11.7, h: 2.2, fontFace: PPT_FONT, fontSize: 18, color: '445566', valign: 'top' });
-  return pptx;
-}
-function pptHead(pptx, title, sub) {
-  var s = pptx.addSlide();
-  s.addShape(pptx.ShapeType.rect, { x: 0, y: 0, w: 13.33, h: 0.2, fill: { color: PPT_BLUE }, line: { color: PPT_BLUE } });
-  s.addText(title, { x: 0.5, y: 0.35, w: 12.3, h: 0.7, fontFace: PPT_FONT, fontSize: 26, bold: true, color: PPT_NAVY });
-  if (sub) s.addText(sub, { x: 0.5, y: 1.0, w: 12.3, h: 0.4, fontFace: PPT_FONT, fontSize: 13, color: '778899' });
-  return s;
-}
-/* PptxGenJS 只能指定一種字型（中英文同一個），所以產生後把簡報檔裡的「西文字型」改成 Calibri、「東亞字型」留標楷體，再下載 */
-function pptSave(pptx, name, done) {
-  if (typeof JSZip === 'undefined') { pptx.writeFile({ fileName: name }).then(function () { done(name + '（英文字型未能改成 ' + PPT_FONT_EN + '）'); }); return; }
-  pptx.write({ outputType: 'arraybuffer' }).then(function (buf) { return JSZip.loadAsync(buf); }).then(function (zip) {
-    var files = Object.keys(zip.files).filter(function (f) { return /^ppt\/(slides\/slide\d+|charts\/chart\d+)\.xml$/.test(f); });
-    return Promise.all(files.map(function (f) {
-      return zip.file(f).async('string').then(function (xml) {
-        var chart = /charts\//.test(f);
-        xml = xml.replace(new RegExp('<a:latin typeface="' + PPT_FONT + '"([^>]*)/>', 'g'), function (m, rest) {
-          return '<a:latin typeface="' + PPT_FONT_EN + '"' + (chart ? '' : ' pitchFamily="34" charset="0"') + '/>' + (chart ? '<a:ea typeface="' + PPT_FONT + '"/>' : '');   // 圖表原本沒有東亞字型，補上
-        });
-        zip.file(f, xml);
-      });
-    })).then(function () { return zip.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.presentationml.presentation', compression: 'DEFLATE' }); });
-  }).then(function (blob) {
-    var a = document.createElement('a'); a.download = name; a.href = URL.createObjectURL(blob); document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(function () { URL.revokeObjectURL(a.href); }, 10000); done(name);
-  }).catch(function (e) { pptx.writeFile({ fileName: name }).then(function () { done(name + '（英文字型未能改成 ' + PPT_FONT_EN + '：' + e + '）'); }); });
-}
-function pptDate() { var d = new Date(), z = function (n) { return (n < 10 ? '0' : '') + n; }; return d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()); }
-function filterText() {
-  var a = []; if (val('fRole')) a.push('職別：' + val('fRole')); if (val('fSite')) a.push('院區：' + val('fSite')); if (val('fYears')) a.push('年資：' + val('fYears'));
-  return a.length ? a.join('　') : '全體同仁';
-}
-/* 各期比較：直接讀畫面上的表格，所以和看到的數字一定相同 */
-function pptCompare() {
-  withPptx('pptMsg1', function (done) {
-    var rows = Array.prototype.map.call(document.getElementById('cmpTable').rows, function (tr) {
-      return { cls: tr.className, cells: Array.prototype.map.call(tr.cells, function (td) { return td.textContent.trim(); }) };
-    });
-    if (rows.length < 3) throw '沒有資料可匯出';
-    var head = rows[0].cells, nW = head.length - 3, waves = head.slice(2, 2 + nW).map(function (t) { return t.replace(/(\d{5}[AB]?)$/, '').trim() || t; });
-    var nRow = rows[1].cells.slice(2, 2 + nW), ft = filterText();
-    var nText = waves.map(function (w, i) { return w + ' ' + (nRow[i] ? nRow[i].replace('＊', '') + ' 人' : '無資料'); }).join('　｜　');
-    var pptx = pptNew('麻醉部員工滿意度調查｜各期比較', ['對象：' + ft, '回覆人數：' + nText, '五點量表，分數愈高愈滿意；Δ＝最新一期減前一期', '製表日期：' + pptDate().replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')]);
-    var sections = [], cur = null;
-    rows.slice(2).forEach(function (r) { if (r.cls === 'dim') { cur = { name: r.cells[0], rows: [] }; sections.push(cur); } else if (cur) cur.rows.push(r.cells); });
-    var avg = sections.filter(function (x) { return /^構面平均/.test(x.name); })[0];
-    if (avg && avg.rows.length) {   // 構面平均圖（PowerPoint 原生圖表，可在簡報裡再編輯）
-      var s = pptHead(pptx, '各構面平均', ft + '　｜　' + nText);
-      var data = waves.map(function (w, i) { return { name: w, labels: avg.rows.map(function (r) { return r[1]; }), values: avg.rows.map(function (r) { return r[2 + i] === '' ? null : parseFloat(r[2 + i]); }) }; })
-        .filter(function (d) { return d.values.some(function (v) { return v !== null && !isNaN(v); }); })
-        .map(function (d) { d.values = d.values.map(function (v) { return v === null || isNaN(v) ? 0 : v; }); return d; });
-      s.addChart(pptx.ChartType.bar, data, { x: 0.5, y: 1.5, w: 12.3, h: 5.6, barDir: 'col', barGrouping: 'clustered', valAxisMinVal: 1, valAxisMaxVal: 5, valAxisMajorUnit: 1,
-        showLegend: true, legendPos: 'b', legendFontFace: PPT_FONT, legendFontSize: 12, catAxisLabelFontFace: PPT_FONT, catAxisLabelFontSize: 12, valAxisLabelFontFace: PPT_FONT, valAxisLabelFontSize: 11, dataLabelFontFace: PPT_FONT,
-        showValue: true, dataLabelFormatCode: '0.00', dataLabelFontSize: 10, chartColors: ['8FA9C4', '5B8DB8', '2F7DC1', '1A5E9E', '1A3C5E', 'D9822B'] });
-    }
-    var PER = 9, colW = [5.3].concat(waves.map(function () { return (12.3 - 5.3 - 1.0) / nW; })).concat([1.0]);
-    sections.sort(function (a, b) { return (/^構面平均/.test(b.name) ? 1 : 0) - (/^構面平均/.test(a.name) ? 1 : 0); });   // 構面平均表排在圖的後面、各題之前
-    sections.forEach(function (sec) {
-      if (!sec.rows.length) return;
-      var isAvg = /^構面平均/.test(sec.name);
-      for (var i = 0; i < sec.rows.length; i += PER) {
-        var part = sec.rows.slice(i, i + PER), pages = Math.ceil(sec.rows.length / PER);
-        var s = pptHead(pptx, (isAvg ? '各構面平均' : sec.name) + (pages > 1 ? '（' + (i / PER + 1) + '/' + pages + '）' : ''), ft + '　｜　' + nText);
-        var hd = { bold: true, color: 'FFFFFF', fill: { color: PPT_BLUE }, fontFace: PPT_FONT, fontSize: 13, align: 'center', valign: 'middle' };
-        var tbl = [[{ text: isAvg ? '構面' : '題目', options: Object.assign({}, hd, { align: 'left' }) }].concat(waves.map(function (w) { return { text: w, options: hd }; })).concat([{ text: 'Δ', options: hd }])];
-        part.forEach(function (r) {
-          var base = { fontFace: PPT_FONT, fontSize: 13, valign: 'middle', color: '223344' };
-          var line = [{ text: isAvg ? r[1] : r[0] + '　' + r[1], options: Object.assign({}, base, { align: 'left' }) }];
-          for (var k = 0; k < nW; k++) { var v = r[2 + k], low = v !== '' && parseFloat(v) < 3.5; line.push({ text: v, options: Object.assign({}, base, { align: 'center' }, low ? { fill: { color: 'FDEBD0' } } : {}) }); }
-          var d = r[2 + nW] || ''; line.push({ text: d, options: Object.assign({}, base, { align: 'center', bold: true, color: /^\+/.test(d) ? '1E8449' : /^-/.test(d) ? 'C0392B' : '223344' }) });
-          tbl.push(line);
-        });
-        s.addTable(tbl, { x: 0.5, y: 1.5, w: 12.3, colW: colW, rowH: 0.52, border: { type: 'solid', color: 'D5DEE7', pt: 0.75 } });
-        s.addText('淡橘色＝平均低於 3.5', { x: 0.5, y: 6.95, w: 12.3, h: 0.3, fontFace: PPT_FONT, fontSize: 10, color: '8899AA' });
-      }
-    });
-    var name = '滿意度各期比較_' + ft.replace(/[：　\s]+/g, '') + '_' + pptDate() + '.pptx';
-    pptSave(pptx, name, done);
-  });
-}
-/* 開放意見：照目前選的期別、題目與「隱藏空白回覆」匯出，一題一組，依字數分頁 */
-function pptOpen() {
-  withPptx('pptMsg2', function (done) {
-    var w = val('oWave'), it = (val('oItem') || '').split(' ')[0], hide = document.getElementById('oHide').checked;
-    var list = D.open.filter(function (o) { return o[0] === w && (!it || o[2] === it) && !(hide && /^(無|沒有|沒|無意見|none|no|n\/a|na|-|\.|。|ok)$/i.test(o[3].trim())); });
-    if (!list.length) throw '沒有意見可匯出';
-    var wave = D.waves.filter(function (x) { return x.code === w; })[0] || {}, wname = wave.name || w;
-    var pptx = pptNew('麻醉部員工滿意度調查｜開放意見', ['期別：' + wname + '（' + w + '）', '共 ' + list.length + ' 則', '以下為同仁填答原文；對外呈現前請先去識別化', '製表日期：' + pptDate().replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3')]);
-    var codes = []; list.forEach(function (o) { if (codes.indexOf(o[2]) < 0) codes.push(o[2]); });
-    codes.sort();
-    codes.forEach(function (code) {
-      var texts = list.filter(function (o) { return o[2] === code; }).map(function (o) { return o[3].replace(/\s*\n+\s*/g, ' ').trim(); });
-      var pages = [], cur = [], used = 0;   // 每頁約 14 行（18 級字一行約 46 個中文字），太長的單則自己一頁
-      texts.forEach(function (t) { var need = Math.ceil(t.length / 46) + 0.4; if (cur.length && used + need > 14) { pages.push(cur); cur = []; used = 0; } cur.push(t); used += need; });
-      if (cur.length) pages.push(cur);
-      var title = (ITEM[code] && ITEM[code].title) || code;
-      pages.forEach(function (pg, i) {
-        var s = pptHead(pptx, code + '　' + title + (pages.length > 1 ? '（' + (i + 1) + '/' + pages.length + '）' : ''), wname + '　｜　本題 ' + texts.length + ' 則');
-        var big = pg.length === 1 && pg[0].length > 400;
-        s.addText(pg.map(function (t) { return { text: t, options: { bullet: true, breakLine: true, paraSpaceAfter: 8 } }; }), { x: 0.6, y: 1.5, w: 12.1, h: 5.6, fontFace: PPT_FONT, fontSize: big ? 14 : 18, color: '223344', valign: 'top', fit: 'shrink' });
-      });
-    });
-    var name = '滿意度開放意見_' + w + (it ? '_' + it : '') + '_' + pptDate() + '.pptx';
-    pptSave(pptx, name, done);
-  });
 }
 
 /* ---------- 建立新一期／停止收件（JSONP，直接顯示結果） ---------- */
